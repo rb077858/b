@@ -131,6 +131,7 @@
       .btn { padding: 8px 18px; }
       .footer { margin-top: 8px; }
     }
+    body.wallscreen #card, body.wallscreen #pv, body.wallscreen #fsBtn { display: none !important; }
     .preview-tag { position: fixed; top: 10px; left: 10px; z-index: 5; background: #000a; color: #fff; font: 12px sans-serif; padding: 4px 10px; border-radius: 6px; }
   </style>
   <style id="customCss"></style>
@@ -148,6 +149,7 @@
     <div class="actions">
       <button id="replayBtn" class="btn hidden"></button>
       <button id="watchBtn" class="btn alt hidden"></button>
+      <button id="wallBtn" class="btn alt hidden">📱📱 מסך ענק</button>
       <a id="btn" class="btn hidden" href="#"></a>
     </div>
     <p id="footer" class="footer hidden"></p>
@@ -176,6 +178,8 @@
       DEFAULT_CONFIG, mergeConfig, getStatus, getServerTime, formatCountdown, windowDateText, SITE_ID,
       lastEnded, windowKey, pad2
     } from "./schedule.js?v=20261101h";
+    import { clock } from "./clock.js?v=20261129a";
+    clock.start();
 
     const $ = id => document.getElementById(id);
     const params = new URLSearchParams(location.search);
@@ -190,9 +194,11 @@
     let player = null, playing = null;   // playing: { key, kind: live|replay|channel, win }
     const finished = new Set();          // שידורים שהסתיימו אצל הצופה (לא להפעיל שוב אוטומטית)
 
-    // ---------- קישור לצפייה משותפת ----------
-    // הקישור נושא בתוכו (אחרי #w=) רק את ה"פיגור" מהזמן האמיתי. בלי שרת ובלי מסד נתונים:
-    // כל מי שנכנס מחשב לבד את אותו רגע בדיוק, ונשאר צמוד אליו עד שהוא משנה משהו ידנית.
+    // ---------- צפייה משותפת ----------
+    //  #r=<חדר>    חדר ב-Firestore (room.js): יוצר הקישור שולט, כולם רואים אותה שנייה בדיוק,
+    //              ואם מישהו נתקע - כולם מחכים לו.
+    //  #wall=<חדר> הטלפון הזה הוא חלק ממסך ענק (wall.js)
+    //  #w=...      קישור ישן בלי מסד נתונים: רק ה"פיגור" מהזמן האמיתי
     const b64u = str => btoa(unescape(encodeURIComponent(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     const unb64u = str => decodeURIComponent(escape(atob(str.replace(/-/g, "+").replace(/_/g, "/"))));
     function readShare() {
@@ -205,17 +211,80 @@
       } catch (e) {}
       return null;
     }
-    function shareUrl(lag) {
-      const u = new URL(location.href);
-      u.searchParams.delete("preview");
-      u.hash = "w=" + b64u(JSON.stringify({ v: 1, l: lag }));
-      return u.href;
-    }
+    const readHash = k => new RegExp(`[#&]${k}=([A-Za-z0-9]{10,32})(?:&|$)`).exec(location.hash)?.[1] || null;
+    const linkTo = h => { const u = new URL(location.href); u.searchParams.delete("preview"); u.hash = h; return u.href; };
+    const shareUrl = lag => linkTo("w=" + b64u(JSON.stringify({ v: 1, l: lag })));
+    const roomUrl = rid => linkTo("r=" + rid);
+    const wallUrl = rid => linkTo("wall=" + rid);
     function clearShareHash() {
-      if (/[#&]w=/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
+      if (/[#&](w|r)=/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
     }
     let shared = readShare();
-    window.addEventListener("hashchange", () => { const s = readShare(); if (s) { shared = s; stopPlayer(true); tick(); } });
+    const WALL_RID = PREVIEW ? null : readHash("wall");
+    let pendingRid = PREVIEW ? null : (WALL_RID || readHash("r"));
+    let room = null, joining = false, wallScreen = null, idle = null;
+    window.addEventListener("hashchange", () => { if (/[#&](w|r|wall)=/.test(location.hash) && location.hash !== hashNow) location.reload(); });
+    let hashNow = location.hash;
+    const setHash = h => { history.replaceState(null, "", location.pathname + location.search + "#" + h); hashNow = location.hash; };
+    window.addEventListener("pageshow", e => { if (e.persisted && (room || WALL_RID)) location.reload(); });
+
+    const roomMod = () => import("./room.js?v=20261129a");
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    function adoptRoom(r) {
+      if (room && room !== r) room.leave(true);
+      room = r;
+      r.on("gone", () => { if (room === r) { room = null; clearShareHash(); tick(); } });
+    }
+    async function joinRoom(rid) {
+      joining = true;
+      try {
+        const { Room } = await roomMod();
+        const r = await Room.join(rid, WALL_RID ? "screen" : "viewer");
+        adoptRoom(r);
+        if (WALL_RID) {
+          const { startScreen } = await import("./wall.js?v=20261129a");
+          wallScreen = startScreen(r);
+          if (idle) wallScreen.setIdle(idle);
+        }
+      } catch (e) {
+        console.warn("room", e);
+        if (!WALL_RID) clearShareHash();
+        else { $("title").textContent = "המסך הענק לא נמצא"; $("subtitle").textContent = "בקשו קישור חדש מהמכשיר השולט."; }
+      }
+      pendingRid = null;
+      joining = false;
+      tick();
+    }
+    async function createRoom(st) {
+      const { Room } = await roomMod();
+      await Promise.race([clock.first, sleep(2500)]);
+      const r = await Room.create({ st });
+      adoptRoom(r);
+      setHash("r=" + r.rid);
+      return r;
+    }
+    // החדר שהמכשיר הזה שולט בו (נוצר אם צריך, מהרגע שמוצג עכשיו)
+    async function ensureRoom() {
+      if (room?.isHost) return room;
+      let a0, play = true;
+      if (player?.readyDone) {
+        const T = player.syncTarget();
+        a0 = T ? T.abs : player.absOf(player.el.video.currentTime);
+        play = T ? (T.play || !!T.startAt) : !player.el.video.paused;
+        if (player.sync) player.unsync("עוברים לצפייה משותפת חדשה");
+      }
+      if (a0 == null || !isFinite(a0)) a0 = syncNow() - ((+cfg.player.delay || 12) + 4) * 1000;
+      const r = await createRoom({ play, a0 });
+      if (player?.readyDone) player.attach({ room: r });
+      return r;
+    }
+    async function openWall() {
+      try {
+        const r = await ensureRoom();
+        const { openController } = await import("./wall.js?v=20261129a");
+        openController(r, { joinUrl: wallUrl(r.rid) });
+      } catch (e) { console.warn(e); alert("לא הצלחנו לפתוח את המסך הענק (אין חיבור למסד הנתונים). נסו שוב."); }
+    }
 
     if (PREVIEW) {
       const tag = document.createElement("div");
@@ -289,16 +358,22 @@
       wb.classList.toggle("hidden", !watch);
       wb.textContent = t.watchNowBtn || "לצפייה עכשיו";
       wb.onclick = watch ? () => startPlayer(null, "channel") : null;
+      const wl = $("wallBtn");
+      wl.classList.toggle("hidden", !embed() || PREVIEW || !!WALL_RID);
+      wl.onclick = openWall;
+      idle = { title, sub: [...lines.filter(Boolean), label].filter(Boolean).join("\n"), count: "" };
       updateCountdown();
+      if (wallScreen) wallScreen.setIdle(idle);
     }
 
     function updateCountdown() {
       const cd = $("countdown");
       const to = +cd.dataset.to;
-      if (!to) return;
+      if (!to) { if (idle?.count) { idle.count = ""; wallScreen?.setIdle(idle); } return; }
       cd.innerHTML = "";
       const s = document.createElement("small"); s.textContent = cfg.texts.countdownLead || "";
       cd.appendChild(s); cd.appendChild(document.createTextNode(formatCountdown(to - now())));
+      if (idle) { idle.count = formatCountdown(to - now()); wallScreen?.setIdle(idle); }
     }
 
     // שם התוכנית בשורה נפרדת, ואחריו משפט אחד: "השידור הבא יתחיל ביום ראשון, 15/11/2026, בשעה 21:30"
@@ -319,10 +394,11 @@
       return lines;
     }
 
-    const now = () => Date.now() + offset;
-    // לצפייה משותפת: שעון המכשיר (מסונכרן ברשת ומדויק יותר משעון האינטרנט, שהוא ברזולוציה של שנייה),
-    // אלא אם שעון המכשיר שגוי בבירור
-    const syncNow = () => Math.abs(offset) > 3000 ? Date.now() + offset : Date.now();
+    // שעון: השעון המשותף המדויק (clock.js) כשהוא מוכן, ואחרת שעון המכשיר / שעון אינטרנט גס
+    const now = () => clock.error() < 1000 ? clock.now() : Date.now() + offset;
+    const syncNow = () => clock.error() < 5000 ? clock.now() : (Math.abs(offset) > 3000 ? Date.now() + offset : Date.now());
+    const bootAt = Date.now();
+    const clockOk = () => clock.ready || Date.now() - bootAt > 3500;
     const embed = () => cfg.player.mode !== "redirect";
 
     function replayCandidate(ms) {
@@ -334,11 +410,12 @@
     }
 
     // ---------- נגן ----------
-    async function startPlayer(win, kind, syncLag = null) {
+    async function startPlayer(win, kind, sync = null) {
       const p = cfg.player;
       const nowMs = now();
       // מעבר בין מצבים (למשל ערוץ -> תוכנית) לא מבטל צפייה משותפת
-      if (syncLag == null && player?.sync) syncLag = player.sync.lag;
+      if (!sync && player?.sync) sync = player.sync.room ? { room: player.sync.room } : { lag: player.sync.lag };
+      if (!sync && room) sync = { room };
       const key = win ? windowKey(win) : "channel";
       // "משדרים עכשיו" מהפאנל: אין תוכנית מהלוח (אין תאריך/שעה) - מנגנים את הערוץ
       const forcedStream = win?.forced ? win.stream : "";
@@ -351,13 +428,18 @@
       document.body.classList.add("watching");
       renderPlayerHead();
 
-      const { Player } = await import("./player.js?v=20261122a");
+      const { Player } = await import("./player.js?v=20261129a");
       if (!playing || playing.key !== key) return;
-      player = new Player($("player"), {
-        cfg: p, texts: cfg.texts, fallbackUrl: cfg.defaults.liveUrl,
+      player = new Player(wallScreen ? wallScreen.playerRoot() : $("player"), {
+        cfg: wallScreen ? { ...p, autoplay: true, startMuted: false, viewerDelay: false } : p,
+        bare: !!wallScreen, texts: cfg.texts, fallbackUrl: cfg.defaults.liveUrl,
         onEnd: () => { finished.add(key); stopPlayer(); tick(); },
-        now: syncNow, shareUrl, onUnsync: clearShareHash
+        now: syncNow, shareUrl, roomUrl,
+        createRoom: wallScreen ? null : createRoom,
+        openWall: wallScreen ? null : openWall,
+        onUnsync: () => { room = null; clearShareHash(); }
       });
+      if (wallScreen) { player.el.video.muted = true; wallScreen.setPlayer(player); }
       const src = (win && win.stream) || forcedStream || p.source;
       const grace = (+p.endGraceMinutes || 0) * 60e3;
       let dvrMs = (+p.dvrMinutes || 0) * 60e3, startAt = "live", endAt = null;
@@ -366,12 +448,13 @@
         if (p.afterEnd !== "continue" || kind === "replay") endAt = win.end + grace;
         startAt = kind === "replay" ? "start" : (p.joinMode || "ask");
       }
-      if (syncLag != null) {
-        startAt = syncNow() - syncLag;
-        dvrMs = Math.max(dvrMs, syncLag + 10 * 60e3);
+      if (sync) {
+        const T = sync.room ? sync.room.target(syncNow()) : null;
+        startAt = T ? T.abs : syncNow() - (sync.lag || 0);
+        dvrMs = Math.max(dvrMs, syncNow() - startAt + 10 * 60e3);
       }
       player.load({
-        src, dvrMs, startAt, endAt, replay: kind === "replay", sync: syncLag,
+        src, dvrMs, startAt, endAt, replay: kind === "replay", sync,
         // צפייה חוזרת: רק בטווח התוכנית שהוגדר (התחלה עד סיום + זמן ההמתנה)
         clip: kind === "replay" ? { from: win.start, to: win.end + grace } : null,
         win: win ? { key, start: win.start, end: win.end } : null,
@@ -380,7 +463,8 @@
     }
 
     function stopPlayer(silent) {
-      if (player) { player.destroy(); player = null; }
+      if (player) { player.destroy(!!room); player = null; }
+      wallScreen?.setPlayer(null);
       playing = null;
       $("pv").classList.add("hidden");
       $("card").classList.remove("hidden");
@@ -425,28 +509,43 @@
       if (forcedState) status = fakeStatus(status, forcedState);
       const { state, next } = status;
 
-      // ---- נכנסו מקישור לצפייה משותפת ----
-      if (shared && embed() && !forcedState) {
-        if (!timeReady) { show({ title: t.loading || "טוען...", loading: true }); return; }
-        const sh = shared; shared = null;
-        const target = syncNow() - sh.lag;
-        const grace = (+cfg.player.endGraceMinutes || 0) * 60e3;
-        const inWin = w => w && target >= w.start - 5 * 60e3 && target <= w.end + grace;
-        let pick = null;
-        if (state === "live" && next && (next.forced || inWin(next))) pick = [next, "live"];
-        else {
-          const rc = replayCandidate(ms);
-          if (rc && inWin(rc)) pick = [rc, "replay"];
-          else if (state === "live" && next) pick = [next, "live"];
-          else if (cfg.player.alwaysOn && state !== "off") pick = [null, "channel"];
-        }
-        if (pick) {
-          if (playing) stopPlayer(true);
-          finished.delete(pick[0] ? windowKey(pick[0]) : "channel");
-          startPlayer(pick[0], pick[1], sh.lag);
+      // ---- צפייה משותפת: חדר (או קישור ישן) ----
+      if (embed() && !forcedState && !PREVIEW) {
+        if (pendingRid && !room) {
+          if (!joining) joinRoom(pendingRid);
+          show({ title: t.loading || "טוען...", loading: true });
           return;
         }
-        clearShareHash();
+        if ((room || shared) && !(playing && player?.sync)) {
+          if (!timeReady || !clockOk()) { show({ title: t.loading || "טוען...", loading: true }); return; }
+          const T = room ? room.target(syncNow()) : { abs: syncNow() - shared.lag };
+          if (room && !T) {
+            // יוצר הקישור סיים את הצפייה המשותפת
+            if (!wallScreen) { room.leave(true); room = null; clearShareHash(); }
+          } else {
+            const target = T.abs;
+            const grace = (+cfg.player.endGraceMinutes || 0) * 60e3;
+            const inWin = w => w && target >= w.start - 5 * 60e3 && target <= w.end + grace;
+            let pick = null;
+            if (state === "live" && next && (next.forced || inWin(next))) pick = [next, "live"];
+            else {
+              const rc = replayCandidate(ms);
+              if (rc && inWin(rc)) pick = [rc, "replay"];
+              else if (state === "live" && next) pick = [next, "live"];
+              else if (cfg.player.alwaysOn && state !== "off") pick = [null, "channel"];
+            }
+            const pk = pick && (pick[0] ? windowKey(pick[0]) : "channel");
+            if (pick && room && finished.has(pk)) pick = null;
+            if (pick) {
+              if (playing) stopPlayer(true);
+              finished.delete(pk);
+              startPlayer(pick[0], pick[1], room ? { room } : { lag: shared.lag });
+              shared = null;
+              return;
+            }
+            if (!room) { shared = null; clearShareHash(); }
+          }
+        }
       }
 
       // ---- מצב נגן מוטמע ----
@@ -583,6 +682,7 @@
       if (!PREVIEW && (cfg ? cfg.advanced.useServerTime !== false : true)) {
         const done = () => { if (!timeReady) { timeReady = true; tick(); } };
         getServerTime().then(t => { offset = t - Date.now(); timeReady = false; done(); }).catch(done);
+        clock.first?.then(ok => { if (ok) done(); });
         setTimeout(done, 4000);
       } else timeReady = true;
 
@@ -616,6 +716,8 @@
       loop();
     }
 
+    // לבדיקות ולתמיכה: מצב הנגן והחדר מהקונסול
+    window.krDebug = () => ({ player, room, clock, wallScreen });
     init();
   </script>
 </body>

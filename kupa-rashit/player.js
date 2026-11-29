@@ -3,8 +3,11 @@
 //  • השהיה אוטומטית: כל מכשיר מזהה כמה הוא נתקע ומגדיל/מקטין את ההשהיה בעצמו
 //  • חזרה אחורה (DVR) ו"מתחילת התוכנית"
 //  • איכות, מהירות, תמונה-בתוך-תמונה, מסך מלא, מקשי קיצור, נתונים טכניים
-//  • קישור לצפייה משותפת: כל מי שנכנס לקישור רואה בדיוק את אותו רגע, עד שמישהו משנה ידנית
+//  • צפייה משותפת (חדר ב-Firestore): כולם רואים את אותה שנייה בדיוק (שעון משותף, תיקון 10 פעמים בשנייה
+//    לפי הפריים שמוצג בפועל). כל שינוי של יוצר הקישור קורה אצל כולם, ואם מישהו נתקע - כולם מחכים לו.
+//  • מצב "bare" למסך הענק (בלי כפתורים)
 // =====================================================================
+import { clock as shared } from "./clock.js?v=20261129a";
 
 const HLS_URL = "https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js";
 const PREFS_KEY = "kr-player-prefs";
@@ -68,6 +71,10 @@ function injectCss() {
   @keyframes kpPulseG{0%{box-shadow:0 0 0 0 #35d07faa}70%{box-shadow:0 0 0 6px #35d07f00}100%{box-shadow:0 0 0 0 #35d07f00}}
   .kp.synced [data-a="share"]{color:#35d07f}
   .kp.synced .kp-stats{top:50px}
+  .kp-syncb.wait i{background:#ffb020;box-shadow:none;animation:none}
+  .kp.bare{border-radius:0;aspect-ratio:auto;width:100%;height:100%;background:transparent}
+  .kp.bare video{object-fit:var(--kp-fit,contain);background:transparent}
+  .kp.bare>:not(video){display:none!important}
   .kp.idle{cursor:none}
   .kp-row{display:flex;align-items:center;gap:2px}
   .kp-row .sp{flex:1}
@@ -144,7 +151,10 @@ export class Player {
     this.played = false;
     this.retries = 0;
     this.timers = [];
-    this.sync = null;       // { lag }: צפייה משותפת - הרגע המוצג = עכשיו פחות lag (זהה לכל מי שיש לו את הקישור)
+    // צפייה משותפת: { lag } (קישור ישן, בלי מסד נתונים) או { room } (חדר ב-Firestore - ראו room.js)
+    this.sync = null;
+    this.fine = +this.prefs.fine || 0;  // כוונון עדין למכשיר הזה (אלפיות שנייה, חיובי = להציג מאוחר יותר)
+    this.playLat = 120;     // כמה זמן לוקח לנגן להתחיל לזוז אחרי play() (נמדד)
     this.build();
     this.initDelay();
   }
@@ -179,14 +189,14 @@ export class Player {
   build() {
     const step = +this.cfg.seekStep || 10;
     this.root.innerHTML = `
-      <div class="kp" tabindex="0">
+      <div class="kp${this.o.bare ? " bare" : ""}" tabindex="0">
         <video playsinline webkit-playsinline preload="auto"></video>
         <div class="kp-center"><div class="kp-spin"></div><button class="kp-big hide" aria-label="ניגון">${svg("play")}</button></div>
         <div class="kp-tap l"></div><div class="kp-tap r"></div>
         <div class="kp-shade"></div>
         <button class="kp-unmute hide">${svg("mute")} הקישו להפעלת הקול</button>
         <div class="kp-stats hide"></div>
-        <button class="kp-syncb hide" title="צפייה משותפת: אתם רואים בדיוק את מה שרואים כל מי שיש להם את הקישור"><i></i>צפייה משותפת</button>
+        <button class="kp-syncb hide" title="צפייה משותפת: אתם רואים בדיוק את מה שרואים כל מי שיש להם את הקישור"><i></i></button>
         <div class="kp-toast"></div>
         <div class="kp-banner hide"></div>
         <div class="kp-menu hide"></div>
@@ -293,6 +303,19 @@ export class Player {
 
     this.setupSeek();
     this.timers.push(setInterval(() => this.everySecond(), 1000));
+    this.timers.push(setInterval(() => this.syncTick(), 100));
+    // הפריים שמוצג בפועל על המסך (מדויק בהרבה מ-currentTime)
+    if (v.requestVideoFrameCallback) {
+      const cb = (now, md) => {
+        if (md && md.mediaTime != null) this.lastFrame = { media: md.mediaTime, disp: md.expectedDisplayTime || now, rate: v.playbackRate };
+        if (this.playCalledAt) { this.playLat = clamp(0.7 * this.playLat + 0.3 * (performance.now() - this.playCalledAt), 20, 600); this.playCalledAt = 0; }
+        if (!this.dead) v.requestVideoFrameCallback(cb);
+      };
+      v.requestVideoFrameCallback(cb);
+    }
+    v.addEventListener("waiting", () => { if (!v.paused && !v.seeking) this.waitSince ||= performance.now(); });
+    v.addEventListener("playing", () => { this.waitSince = 0; });
+    v.addEventListener("seeking", () => { this.waitSince = 0; this.lastFrame = null; });
     try { localStorage.removeItem("kr-player-pos"); } catch (e) {}  // ניקוי מגרסה קודמת
     this.poke();
   }
@@ -303,7 +326,7 @@ export class Player {
    */
   async load(p) {
     this.p = p;
-    if (p.sync != null) this.sync = { lag: p.sync };
+    if (p.sync) this.attach(p.sync, true);
     this.markSync();
     this.following = !this.sync;
     this.offset = null;
@@ -474,7 +497,8 @@ export class Player {
 
     let target = null;
     {
-      if (this.sync && this.offset != null) target = this.posOf(this.syncNow() - this.sync.lag);
+      const T = this.sync && this.syncTarget();
+      if (T && this.offset != null) target = this.posOf(T.abs - this.fine);
       else if (typeof p.startAt === "number" && this.offset != null) target = this.posOf(p.startAt);
       else if (p.startAt === "start" && win && this.offset != null) target = this.posOf(win.start);
     }
@@ -503,33 +527,51 @@ export class Player {
   async play(user) {
     const v = this.el.video;
     if (!user && this.cfg.startMuted) v.muted = true;
+    if (user) this.blocked = false;
+    if (this.playing) return;
+    this.playing = true;
     try {
       await v.play();
     } catch (e) {
-      if (!v.muted) {
+      if (!v.muted && e?.name === "NotAllowedError") {
         v.muted = true;
         try { await v.play(); this.el.unmute.classList.remove("hide"); return; } catch (e2) {}
       }
+      if (e?.name === "NotAllowedError") this.blocked = true;
       this.el.spin.classList.add("hide");
       this.el.big.classList.remove("hide");
-    }
+      this.o.onBlocked?.();
+    } finally { this.playing = false; }
     if (v.muted && !this.prefs.muted) this.el.unmute.classList.remove("hide");
   }
-  toggle() { const v = this.el.video; if (!v.paused) this.unsync(); if (v.paused) { if (this.following && this.latency() > this.delay + 20) this.following = false; this.play(true); } else v.pause(); }
+  toggle() {
+    const v = this.el.video;
+    if (this.host()) { const T = this.syncTarget(); if (T) this.hostSet(T.abs, !(T.play || T.startAt)); return; }
+    if (!v.paused) this.unsync();
+    if (v.paused) { if (this.following && this.latency() > this.delay + 20) this.following = false; this.play(true); } else v.pause(); }
   toggleMute() { const v = this.el.video; v.muted = !v.muted; if (!v.muted && v.volume === 0) v.volume = 1; this.prefs.muted = v.muted; this.savePrefs(); this.el.unmute.classList.add("hide"); }
   skip(sec, tap) {
-    this.unsync();
     const v = this.el.video, [s, e] = this.range();
+    if (this.host()) {
+      const T = this.syncTarget(); if (!T || this.offset == null) return;
+      const pos = clamp(this.posOf(T.abs) + sec, s + 0.5, e - (this.p?.replay ? 0.5 : Math.min(this.delay, 4)));
+      this.hostSet(this.absOf(pos), T.play || !!T.startAt);
+      if (tap) this.tapFx(sec);
+      return;
+    }
+    this.unsync();
     const t = clamp(v.currentTime + sec, s + (this.p?.clip ? 0 : 0.5), e - (this.p?.replay ? 0.5 : Math.min(this.delay, 4)));
     v.currentTime = t;
     this.following = this.p?.replay ? false : sec < 0 ? false : e - t < this.delay + 6;
     if (this.following) v.playbackRate = 1;
-    if (tap) { const el = sec < 0 ? this.el.tapL : this.el.tapR; el.textContent = (sec < 0 ? "−" : "+") + Math.abs(sec); el.classList.add("show"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 600); }
+    if (tap) this.tapFx(sec);
     this.syncUi();
   }
-  seekAbs(abs) { this.unsync(); const p = this.posOf(abs); if (p == null) return; const [s, e] = this.range(); this.el.video.currentTime = clamp(p, s + 0.5, e - 2); this.following = e - p < this.delay + 6; this.play(true); this.syncUi(); }
+  tapFx(sec) { const el = sec < 0 ? this.el.tapL : this.el.tapR; el.textContent = (sec < 0 ? "−" : "+") + Math.abs(sec); el.classList.add("show"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 600); }
+  seekAbs(abs) { if (this.host()) { const [s, e] = this.range(), p = this.posOf(abs); if (p == null) return; this.hostSet(this.absOf(clamp(p, s + 0.5, e - 2)), true); return; } this.unsync(); const p = this.posOf(abs); if (p == null) return; const [s, e] = this.range(); this.el.video.currentTime = clamp(p, s + 0.5, e - 2); this.following = e - p < this.delay + 6; this.play(true); this.syncUi(); }
   goLive(user) {
     if (this.p?.replay) return;
+    if (this.host()) { const [s, e] = this.range(); if (e > 0) this.hostSet(this.absOf(Math.max(s, e - this.delay)), true, 1); if (user) this.toast("חזרה לשידור החי"); return; }
     if (user) this.unsync();
     const v = this.el.video;
     this.following = true;
@@ -591,7 +633,7 @@ export class Player {
   everySecond() {
     const v = this.el.video;
     if (!this.readyDone) return;
-    if (this.sync) { this.syncStep(); if (this.prefs.stats) this.renderStats(); this.syncUi(); return; }
+    if (this.sync) { if (this.prefs.stats) this.renderStats(); this.syncUi(); return; }
     // יציבות: אם לא היו תקיעות 4 דקות, מקטינים בהדרגה את ההשהיה
     if (this.mode === "auto" && !v.paused && Date.now() - this.lastStallAt > 240e3 && Date.now() - this.lastAdjustAt > 240e3 && this.delay > this.dMin) {
       this.setDelay(Math.max(this.dMin, this.delay - 2)); this.lastAdjustAt = Date.now();
@@ -632,6 +674,7 @@ export class Player {
   // ---------- ממשק ----------
   syncUi(light) {
     const v = this.el.video;
+    this.syncBadge();
     this.el.play.innerHTML = svg(v.paused ? "play" : "pause");
     this.el.mute.innerHTML = svg(v.muted || v.volume === 0 ? "mute" : "vol");
     if (!this.dragging) this.el.vol.value = v.muted ? 0 : v.volume;
@@ -678,9 +721,14 @@ export class Player {
     const end = ev => {
       if (!this.dragging) return;
       this.dragging = false; sk.classList.remove("drag");
-      this.unsync();
       const pos = show(at(ev));
       const e = this.edge();
+      if (this.host()) {
+        if (!this.p?.replay && e - pos < this.delay + 6) this.goLive();
+        else { const T = this.syncTarget(); this.hostSet(this.absOf(pos), T ? (T.play || !!T.startAt) : true); }
+        return;
+      }
+      this.unsync();
       if (!this.p?.replay && e - pos < this.delay + 6) this.goLive();
       else { this.following = false; this.el.video.currentTime = pos; }
       this.syncUi();
@@ -765,6 +813,8 @@ export class Player {
       if (this.cfg.showStatsOption !== false) h += `<button class="mi" data-t="stats"><span>נתונים טכניים</span>${sw(this.prefs.stats)}</button>`;
       if (this.p?.win && !this.el.restart.classList.contains("hide")) h += `<button class="mi" data-x="restart"><span>⏮ מתחילת התוכנית</span><span></span></button>`;
       if (!this.p?.replay) h += `<button class="mi" data-x="live"><span>● לשידור החי</span><span></span></button>`;
+      if (this.sync) h += `<button class="mi" data-m="fine"><span>כוונון סנכרון למכשיר הזה</span><span>${this.fine ? (this.fine > 0 ? "+" : "") + this.fine + " ms" : "ללא"} ‹</span></button>`;
+      if (this.o.openWall) h += `<button class="mi" data-x="wall"><span>📱📱 מסך ענק מכמה טלפונים</span><span>‹</span></button>`;
       h += `<button class="mi" data-m="keys"><span>מקשי קיצור</span><span>‹</span></button>`;
     } else if (page === "quality") {
       h += head("איכות");
@@ -780,6 +830,12 @@ export class Player {
       h += `<button class="mi ${this.mode === "auto" ? "sel" : ""}" data-d="auto"><span>אוטומטית (מומלץ)</span><span>${this.mode === "auto" ? this.delay + " שנ׳" : ""}</span></button>`;
       for (const d of delays) h += `<button class="mi ${this.mode === "fixed" && this.delay === d ? "sel" : ""}" data-d="${d}"><span>${d} שניות</span><span></span></button>`;
       h += `<div class="note">באוטומטי, הנגן מגדיל את ההשהיה בכל פעם שהשידור נתקע אצלכם, ומקטין אותה בהדרגה כשהחיבור יציב. השהיה גדולה = פחות תקיעות.</div>`;
+    } else if (page === "fine") {
+      h += head("כוונון סנכרון");
+      h += `<div class="mi"><span>כרגע</span><span>${this.fine > 0 ? "+" : ""}${this.fine} ms</span></div>`;
+      for (const [f, l] of [[-50, "−50"], [-10, "−10"], [10, "+10"], [50, "+50"]]) h += `<button class="mi" data-f="${f}"><span>${l} ms</span><span></span></button>`;
+      if (this.fine) h += `<button class="mi" data-f="${-this.fine}"><span>איפוס</span><span></span></button>`;
+      h += `<div class="note">אם הקול או התמונה אצלכם קצת לפני/אחרי מכשיר אחר (למשל באוזניות בלוטות'), אפשר לכוונן כאן. פלוס = להציג מאוחר יותר.</div>`;
     } else if (page === "keys") {
       h += head("מקשי קיצור");
       h += [["רווח / K", "ניגון / השהיה"], ["← / →", "אחורה / קדימה"], ["L", "לשידור החי"], ["F", "מסך מלא"], ["M", "השתקה"], ["↑ / ↓", "עוצמה"], ["הקשה כפולה בצד", "דילוג (בטלפון)"]]
@@ -793,13 +849,17 @@ export class Player {
       if (d.m) return this.renderMenu(d.m);
       if (d.t === "stats") { this.prefs.stats = !this.prefs.stats; this.el.stats.classList.toggle("hide", !this.prefs.stats); this.renderStats(); }
       if (d.q) { this.prefs.quality = d.q; this.applyQuality(); }
+      if (d.s && this.host()) { const T = this.syncTarget(); this.prefs.speed = 1; if (T) this.hostSet(T.abs, T.play || !!T.startAt, +d.s); this.savePrefs(); return this.renderMenu("main"); }
       if (d.s) { this.unsync(); this.prefs.speed = +d.s; this.el.video.playbackRate = +d.s; if (+d.s > 1 && this.following && this.latency() < this.delay + 8) { this.toast("אתם כבר בשידור החי"); } }
       if (d.d) {
-        this.unsync();
+        const hostLive = this.host() && this.following;
+        if (!this.host()) this.unsync();
         if (d.d === "auto") { this.prefs.delayMode = "auto"; this.prefs.delay = null; this.mode = "auto"; this.initDelay(); }
         else { this.prefs.delayMode = "fixed"; this.prefs.delay = +d.d; this.mode = "fixed"; this.delay = +d.d; }
-        if (this.following) this.goLive();
+        if (hostLive || (!this.host() && this.following)) this.goLive();
       }
+      if (d.x === "wall") { this.toggleMenu(false); return this.o.openWall?.(); }
+      if (d.f) { this.fine += +d.f; this.prefs.fine = this.fine; this.savePrefs(); return this.renderMenu("fine"); }
       if (d.x === "restart") { this.toggleMenu(false); return this.fromStart(); }
       if (d.x === "live") { this.toggleMenu(false); return this.goLive(true); }
       this.savePrefs();
@@ -823,56 +883,188 @@ export class Player {
       `dvr       ${dur(e - s)}`,
       q ? `dropped   ${q.droppedVideoFrames}/${q.totalVideoFrames}` : "",
       `rate      ${v.playbackRate.toFixed(2)}x`,
-      this.sync ? `sync      lag ${(this.sync.lag / 1000).toFixed(1)}s, off ${(this.sync.diff || 0).toFixed(2)}s` : "",
+      this.sync ? `sync      ${this.sync.room ? "room " + this.sync.room.rid.slice(0, 4) + (this.host() ? " (host)" : "") : "link"}, off ${((this.syncDiff || 0) * 1000).toFixed(0)}ms, clock ±${shared.error().toFixed(0)}ms (${shared.source})` : "",
       `engine    ${h ? "hls.js" : "native"}`
     ].filter(Boolean).join("\n");
   }
 
   // ---------- צפייה משותפת ----------
-  // אין שרת ואין מסד נתונים: הקישור מכיל רק "כמה זמן אחרי הזמן האמיתי" רואים (lag).
-  // כל צד מחשב לבד: הרגע שצריך להיות על המסך = השעה עכשיו פחות lag, ומתקן סטיות כל שנייה.
-  // שעון המכשירים מסונכרן ברשת, ולכן כל הצדדים רואים את אותו רגע.
-  syncNow() { return this.o.now ? this.o.now() : Date.now(); }
+  // שני סוגים:
+  //  { lag }  - קישור ישן (#w=): הרגע המוצג = שעון משותף פחות lag. בלי מסד נתונים.
+  //  { room } - חדר ב-Firestore (#r=): ציר זמן שיוצר הקישור שולט בו, וכולם עוצרים יחד כשמישהו נתקע.
+  // בשני המקרים "השעון" הוא שעון משותף מדויק (clock.js), והתיקון נעשה 10 פעמים בשנייה
+  // לפי הפריים שמוצג בפועל - בעזרת שינוי מהירות זעיר (בלי קפיצות), ובקפיצה רק כשהפער גדול.
+  syncNow() { return this.o.now ? this.o.now() : shared.now(); }
+  host() { return !!this.sync?.room?.isHost; }
+  syncTarget() {
+    const s = this.sync;
+    if (!s) return null;
+    if (s.room) return s.room.target(this.syncNow());
+    return { abs: this.syncNow() - s.lag, play: true, rate: 1 };
+  }
+  attach(sync, quiet) {
+    if (this.sync?.room && this.sync.room !== sync.room) this.sync.off?.();
+    this.sync = { ...sync };
+    this.syncedOnce = false;
+    this.holdTimes = [];
+    if (sync.room) {
+      const r = sync.room;
+      const offs = [r.on("state", () => { this.syncTick(); this.syncUi(); }), r.on("members", () => this.syncUi()),
+                    r.on("gone", () => this.unsync("הצפייה המשותפת הסתיימה"))];
+      this.sync.off = () => offs.forEach(f => f());
+      r.report({ st: "wait" });
+    }
+    this.following = false;
+    this.markSync();
+    if (!quiet) this.syncTick();
+  }
+  /** פעולה של יוצר הקישור: משנה את ציר הזמן לכולם */
+  hostSet(abs, play, rate) {
+    const r = this.sync.room;
+    if (abs == null || !isFinite(abs)) return;
+    r.control({ play, abs, rate: rate ?? r.st?.r ?? 1 });
+    const v = this.el.video;
+    if (!play) v.pause();
+    this.syncTick();
+    this.syncUi();
+  }
   markSync() {
     this.el.box.classList.toggle("synced", !!this.sync);
     this.el.syncb.classList.toggle("hide", !this.sync);
   }
-  startSync(lag) {
-    this.sync = { lag };
-    this.following = false;
-    this.markSync();
-  }
-  unsync() {
+  unsync(msg) {
     if (!this.sync) return;
+    const room = this.sync.room;
+    this.sync.off?.();
     this.sync = null;
+    clearTimeout(this.startT); this.startT = null;
+    if (room) room.leave();
     this.markSync();
     const v = this.el.video;
     v.playbackRate = this.prefs.speed || 1;
     this.following = !this.p?.replay && this.latency() < this.delay + 8;
-    this.toast("הצפייה המשותפת הופסקה");
+    this.toast(msg || "יצאתם מהצפייה המשותפת");
     this.o.onUnsync?.();
   }
-  syncStep() {
-    const v = this.el.video;
-    if (v.paused || v.seeking || this.offset == null) return;
+  /** איפה הנגן נמצא באמת ברגע הזה (לפי הפריים האחרון שהוצג, אם הדפדפן יודע) */
+  shownPos() {
+    const v = this.el.video, f = this.lastFrame, t = performance.now();
+    if (f && !v.paused && !v.seeking && t - f.disp < 250 && t - f.disp > -100) return f.media + (t - f.disp) / 1000 * v.playbackRate;
+    return v.currentTime;
+  }
+  /** מיפוי מדויק לזמן אמיתי לפי הקטע שמתנגן עכשיו (לכל קטע יש חותמת זמן מהשרת) */
+  freshOffset() {
+    const h = this.hls;
+    if (h) {
+      const lv = h.levels?.[h.currentLevel >= 0 ? h.currentLevel : Math.max(0, h.loadLevel)];
+      const fr = lv?.details?.fragments;
+      if (fr?.length) {
+        const pos = this.el.video.currentTime;
+        let lo = 0, hi = fr.length - 1;
+        while (lo < hi) { const m = (lo + hi + 1) >> 1; if (fr[m].start <= pos) lo = m; else hi = m - 1; }
+        for (let i = lo; i >= 0 && i > lo - 8; i--) if (fr[i].programDateTime) return fr[i].start - fr[i].programDateTime / 1000;
+      }
+    }
+    return this.calcOffset();
+  }
+  syncTick() {
+    const sy = this.sync;
+    if (!sy || !this.readyDone) return;
+    const v = this.el.video, room = sy.room;
+    const T = this.syncTarget();
+    if (!T) { if (room && room.st?.end) this.unsync("יוצר הקישור סיים את הצפייה המשותפת"); return; }
+    const off = this.freshOffset();
+    if (off != null) this.offset = off;
+    if (this.offset == null) return;
     const [s, e] = this.range();
-    const target = this.posOf(this.syncNow() - this.sync.lag);
-    const lo = s + 0.5, hi = Math.max(lo, e - 1.5);
-    const want = clamp(target, lo, hi);
-    const diff = want - v.currentTime;          // חיובי = אנחנו מאחור
-    this.sync.diff = target - v.currentTime;
-    if (Math.abs(diff) > 4) { v.currentTime = want; v.playbackRate = 1; return; }
-    let rate = 1;
-    if (Math.abs(diff) > 0.12) rate = 1 + clamp(diff * 0.5, -0.15, 0.15);
-    if (rate > 1 && this.bufferAhead() < 1) rate = 1;
-    if (Math.abs(v.playbackRate - rate) > 0.001) v.playbackRate = rate;
+    const lo = s + 0.3, hi = Math.max(lo, e - 0.6);
+    const raw = this.posOf(T.abs - this.fine);
+    const want = clamp(raw, lo, hi);
+    const now = this.syncNow();
+
+    // ---- עומדים: השהיה של יוצר הקישור / המתנה למישהו שנתקע / רגע לפני התחלה מתואמת ----
+    if (!T.play) {
+      if (!v.paused) v.pause();
+      v.playbackRate = T.rate || 1;
+      if (!v.seeking && Math.abs(v.currentTime - want) > 0.03) v.currentTime = want;
+      const ba = this.bufferAhead();
+      const ready = !v.seeking && v.readyState >= 3 && Math.abs(v.currentTime - want) < 0.1 && ba >= Math.min(2, hi - want - 0.1);
+      if (room) room.report({ st: ready ? "ready" : "wait", rd: ready ? room.st.v : 0 });
+      // ממתינים ולא נטען כלום (למשל אחרי ניתוק רשת) - מעירים את הטעינה
+      if (!ready && this.hls && !v.seeking) {
+        const t = performance.now();
+        if (ba > (this.kickBuf || 0) + 0.2) { this.kickBuf = ba; this.kickAt = t; }
+        else if (t - (this.kickAt || t) > 2500 || !this.kickAt) {
+          if (this.kickAt) { this.retries = 0; this.hls.startLoad(v.currentTime); }
+          this.kickAt = t; this.kickBuf = ba;
+        }
+      } else if (ready) this.kickAt = 0;
+      if (T.startAt) {
+        const lead = T.startAt - now - this.playLat;
+        if (lead < 400 && !this.startT) this.startT = setTimeout(() => { this.startT = null; if (this.blocked) return; this.playCalledAt = performance.now(); this.play(false); }, Math.max(0, lead));
+      }
+      this.syncDiff = 0;
+      return;
+    }
+    clearTimeout(this.startT); this.startT = null;
+    const rate0 = T.rate || 1;
+
+    // יוצר הקישור במהירות כפולה הגיע לשידור החי - חוזרים לרגילה
+    if (this.host() && rate0 > 1 && !this.p?.replay && e - raw < this.delay) { this.hostSet(T.abs, true, 1); this.toast("הגעתם לשידור החי"); return; }
+
+    if (v.paused && !this.blocked) { this.playCalledAt = performance.now(); this.play(false); }
+    if (v.seeking) { if (room) room.report({ st: "wait" }); return; }
+
+    // ---- נתקעתי? ----
+    if (room && this.waitSince && performance.now() - this.waitSince > 350 && this.syncedOnce && now - room.st.t0 > 1500) {
+      this.holdTimes = this.holdTimes.filter(t => Date.now() - t < 180e3);
+      if (this.holdTimes.length < 3) {
+        this.holdTimes.push(Date.now());
+        this.waitSince = 0;
+        room.requestHold(this.absOf(v.currentTime) + this.fine);
+      } else if (!this.slowWarned) { this.slowWarned = true; this.toast("החיבור אצלכם איטי - אתם עלולים לפגר"); }
+      room.report({ st: "wait" });
+      return;
+    }
+
+    const cur = this.shownPos();
+    const diff = want - cur;              // חיובי = אנחנו מאחור
+    this.syncDiff = raw - cur;
+    if (Math.abs(diff) > 1.2) {
+      // רחוק מדי - קופצים (קצת קדימה, כי הקפיצה עצמה לוקחת זמן), והמהירות תשלים את השאר
+      v.currentTime = Math.min(hi, want + 0.25);
+      v.playbackRate = rate0;
+      if (room) room.report({ st: "wait" });
+      return;
+    }
+    let rate = rate0;
+    if (Math.abs(diff) > 0.004) rate = rate0 * (1 + clamp(diff * 0.9, Math.abs(diff) > 0.25 ? -0.25 : -0.1, Math.abs(diff) > 0.25 ? 0.25 : 0.1));
+    if (rate > rate0 && this.bufferAhead() < 0.5) rate = rate0;
+    if (Math.abs(v.playbackRate - rate) > 0.0015) v.playbackRate = rate;
+    if (Math.abs(diff) < 0.06) this.syncedOnce = true;
+    if (room) room.report({ st: this.syncedOnce ? "play" : "wait", rd: 0 }), room.report({ d: Math.round(this.syncDiff * 1000) }, false);
   }
   async share() {
     const abs = this.absOf(this.el.video.currentTime);
-    if (abs == null || !this.readyDone || !this.o.shareUrl) { this.toast("אפשר ליצור קישור רק כשהשידור מתנגן"); return; }
-    const lag = this.sync ? this.sync.lag : Math.max(0, Math.round(this.syncNow() - abs));
-    const url = this.o.shareUrl(lag);
-    if (!this.sync) { if (this.el.video.paused) this.play(true); this.startSync(lag); }
+    if (abs == null || !this.readyDone) { this.toast("אפשר ליצור קישור רק כשהשידור מתנגן"); return; }
+    let url = null;
+    if (this.sync?.room) url = this.o.roomUrl?.(this.sync.room.rid);
+    else if (this.o.createRoom) {
+      this.toast("יוצר קישור...");
+      try {
+        const T = this.syncTarget();
+        const room = await this.o.createRoom({ play: true, a0: T ? T.abs : abs });
+        this.attach({ room });
+        url = this.o.roomUrl(room.rid);
+      } catch (e) { console.warn("room", e); }
+    }
+    if (!url) {
+      // גיבוי בלי מסד נתונים: קישור עם ה"פיגור" בלבד
+      if (!this.o.shareUrl) return;
+      const lag = this.sync?.lag ?? Math.max(0, Math.round(this.syncNow() - abs));
+      url = this.o.shareUrl(lag);
+      if (!this.sync) { if (this.el.video.paused) this.play(true); this.attach({ lag }); }
+    }
     let ok = false;
     try { await navigator.clipboard.writeText(url); ok = true; } catch (e) {
       try {
@@ -885,12 +1077,35 @@ export class Player {
     if (navigator.share) btns.push(["שליחה...", () => navigator.share({ url }).catch(() => {}), !ok]);
     if (!ok) btns.push(["הצגת הקישור", () => prompt("העתיקו את הקישור:", url), !navigator.share]);
     btns.push(["סגירה", () => {}]);
-    this.banner(ok ? "<b>🔗 הקישור הועתק!</b> כל מי שייכנס אליו יראה בדיוק את מה שאתם רואים, באותה שנייה."
-                   : "<b>🔗 הקישור מוכן.</b> כל מי שייכנס אליו יראה בדיוק את מה שאתם רואים.", btns, 12000);
+    const more = this.sync?.room ? " כל מה שתעשו (השהיה, דילוג, מהירות) יקרה גם אצלם, ואם מישהו נתקע - כולם מחכים לו." : "";
+    this.banner((ok ? "<b>🔗 הקישור הועתק!</b> " : "<b>🔗 הקישור מוכן.</b> ") + "כל מי שייכנס אליו יראה בדיוק את מה שאתם רואים, באותה שנייה." + more, btns, 14000);
   }
   syncInfo() {
-    this.banner("<b>צפייה משותפת פעילה.</b> כל לחיצה על ניגון/השהיה, דילוג או \"לשידור החי\" תפסיק אותה אצלכם.",
-      [["העתקת הקישור", () => this.share(), true], ["הפסקה", () => this.unsync()], ["סגירה", () => {}]], 10000);
+    const r = this.sync?.room;
+    if (r && this.host()) {
+      const n = r.active().filter(([id]) => id !== r.mid).length;
+      this.banner(`<b>אתם מנהלים צפייה משותפת${n ? ` עם ${n}` : ""}.</b> כל השהיה, דילוג או שינוי מהירות שלכם קורים אצל כולם.`,
+        [["העתקת הקישור", () => this.share(), true], ...(this.o.openWall ? [["📱 מסך ענק", () => this.o.openWall()]] : []), ["סיום לכולם", () => { r.end(); this.unsync("הצפייה המשותפת הסתיימה"); }], ["סגירה", () => {}]], 12000);
+      return;
+    }
+    this.banner(r ? "<b>צפייה משותפת פעילה.</b> מי שיצר את הקישור שולט בניגון. לחיצה על ניגון/השהיה, דילוג או \"לשידור החי\" תוציא אתכם מהצפייה המשותפת."
+                  : "<b>צפייה משותפת פעילה.</b> כל לחיצה על ניגון/השהיה, דילוג או \"לשידור החי\" תפסיק אותה אצלכם.",
+      [["העתקת הקישור", () => this.share(), true], ["יציאה", () => this.unsync()], ["סגירה", () => {}]], 10000);
+  }
+  syncBadge() {
+    const r = this.sync?.room, b = this.el.syncb;
+    if (!this.sync) return;
+    let txt = "צפייה משותפת", wait = false;
+    if (r) {
+      const n = r.active().length;
+      if (n > 1) txt += ` · ${n}`;
+      const st = r.st;
+      if (st?.hold && !st.play) { wait = true; txt = st.hold.by === r.mid ? "ממתינים לכם..." : `ממתינים${st.hold.n ? " ל" + st.hold.n : ""}...`; }
+      else if (st && !st.play && !this.host()) txt = "מושהה על ידי יוצר הקישור";
+    }
+    b.classList.toggle("wait", wait);
+    if (b.lastChild?.nodeType === 3) { if (b.lastChild.textContent !== txt) b.lastChild.textContent = txt; }
+    else b.append(txt);
   }
 
   // ---------- מסך דולק ומדיה ----------
@@ -902,14 +1117,18 @@ export class Player {
       navigator.mediaSession.metadata = new MediaMetadata({ title: this.p?.title || "שידור חי", artist: "שידור חי" });
       const step = +this.cfg.seekStep || 10;
       navigator.mediaSession.setActionHandler("play", () => this.play(true));
-      navigator.mediaSession.setActionHandler("pause", () => { this.unsync(); this.el.video.pause(); });
+      navigator.mediaSession.setActionHandler("pause", () => { if (this.host()) return this.toggle(); this.unsync(); this.el.video.pause(); });
       navigator.mediaSession.setActionHandler("seekbackward", () => this.skip(-step));
       navigator.mediaSession.setActionHandler("seekforward", () => this.skip(step));
     } catch (e) {}
   }
 
   destroyHls() { if (this.hls) { this.hls.destroy(); this.hls = null; } }
-  destroy() {
+  destroy(keepRoom) {
+    this.dead = true;
+    clearTimeout(this.startT);
+    this.sync?.off?.();
+    if (!keepRoom) this.sync?.room?.leave(true);
     this.revokeVod();
     this.destroyHls();
     this.timers.forEach(clearInterval);

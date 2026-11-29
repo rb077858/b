@@ -403,6 +403,51 @@ service cloud.firestore {
       allow delete: if isAdmin() || (chMember() && resource.data.by == chEmail() && resource.data.status == 'open');
     }
 
+    // =================================================================
+    //  קופה ראשית: צפייה משותפת ומסך ענק (kr_rooms). בלי התחברות -
+    //  מי שיש לו את הקישור (מזהה אקראי של 14 תווים) משתתף. אי אפשר לרשום את כל החדרים.
+    // =================================================================
+    function krSt(st) {
+      return st is map
+        && st.keys().hasOnly(['v', 'play', 't0', 'a0', 'r', 'hold', 'end'])
+        && st.v is int && st.play is bool && st.t0 is number && st.a0 is number
+        && st.r is number && st.r >= 0.25 && st.r <= 4
+        && (!('hold' in st) || st.hold == null || (st.hold is map && st.hold.keys().hasOnly(['by', 'n', 'at'])))
+        && (!('end' in st) || st.end is bool);
+    }
+    function krRoom(d) {
+      return d.keys().hasOnly(['k', 'host', 'hn', 'c', 'exp', 'st', 'w'])
+        && d.k == 'watch'
+        && d.host is string && d.host.size() >= 8 && d.host.size() <= 40
+        && (!('hn' in d) || (d.hn is string && d.hn.size() <= 40))
+        && krSt(d.st)
+        && (!('w' in d) || d.w is map);
+    }
+    match /kr_rooms/{rid} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if rid.matches('^[A-Za-z0-9]{12,32}$')
+        && krRoom(request.resource.data)
+        && request.resource.data.c == request.time;
+      allow update: if krRoom(request.resource.data)
+        && request.resource.data.k == resource.data.k
+        && request.resource.data.host == resource.data.host
+        && request.resource.data.c == resource.data.c;
+      allow delete: if isAdmin();
+
+      // משתתפים: כל אחד כותב רק את המסמך שלו (המזהה שלו נשמר רק אצלו)
+      match /m/{mid} {
+        allow read: if true;
+        allow create, update: if mid.matches('^[A-Za-z0-9]{8,40}$')
+          && request.resource.data.keys().hasOnly(['n', 'role', 'seen', 'st', 'rd', 'd', 'ce', 'scr', 'sn'])
+          && (!('n' in request.resource.data) || (request.resource.data.n is string && request.resource.data.n.size() <= 40))
+          && (!('role' in request.resource.data) || request.resource.data.role in ['host', 'viewer', 'screen'])
+          && (!('st' in request.resource.data) || request.resource.data.st is string)
+          && (!('scr' in request.resource.data) || request.resource.data.scr is map);
+        allow delete: if true;
+      }
+    }
+
     // כל השאר - אדמין בלבד
     match /{document=**} {
       allow read, write: if isAdmin();

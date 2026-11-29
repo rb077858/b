@@ -9,4 +9,6 @@ npm install
 npm test
 ```
 
+`test-kupa.mjs` בודק את `kr_rooms` (צפייה משותפת ומסך ענק).
+
 `test-cheder.mjs` בודק את האוספים `ch_*` של "תורנויות חדר". אם `npm install` נכשל על תלויות: `npm install --legacy-peer-deps`.
