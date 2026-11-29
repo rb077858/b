@@ -244,7 +244,7 @@
         // יוצר המסך הענק שחזר (רענון) וגם היה אחד המסכים
         try { if (r.isHost && !WALL_RID && localStorage.getItem(selfKey(rid))) await setSelfScreen(true); } catch (e) {}
         if (WALL_RID) {
-          const { startScreen } = await import("./wall.js?v=20261129c");
+          const { startScreen } = await import("./wall.js?v=20261129e");
           wallScreen = startScreen(r);
           if (idle) wallScreen.setIdle(idle);
         }
@@ -280,13 +280,15 @@
       if (player?.readyDone) player.attach({ room: r });
       return r;
     }
-    async function openWall() {
+    async function openWall(step) {
+      if (typeof step !== "string") step = null;
       try {
         const r = await ensureRoom();
-        const { openController } = await import("./wall.js?v=20261129c");
+        const { openController } = await import("./wall.js?v=20261129e");
         openController(r, {
           joinUrl: wallUrl(r.rid),
           self: { on: () => !!wallScreen, set: setSelfScreen },
+          startStep: step,
           transport: { toggle: () => player?.toggle(), skip: s => player?.skip(s), live: () => player?.goLive(true) }
         });
       } catch (e) { console.warn(e); alert("לא הצלחנו לפתוח את המסך הענק (אין חיבור למסד הנתונים). נסו שוב."); }
@@ -295,9 +297,9 @@
     const selfKey = rid => "kr-self-screen-" + rid;
     async function setSelfScreen(on) {
       if (!room?.isHost || on === !!wallScreen) return;
-      const { startScreen } = await import("./wall.js?v=20261129c");
+      const { startScreen } = await import("./wall.js?v=20261129e");
       if (on) {
-        wallScreen = startScreen(room, { onMenu: openWall });
+        wallScreen = startScreen(room, { onMenu: st => openWall(st) });
         if (idle) wallScreen.setIdle(idle);
       } else {
         wallScreen.destroy(); wallScreen = null;

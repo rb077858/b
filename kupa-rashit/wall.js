@@ -61,9 +61,12 @@ function injectCss() {
   .wl.ph-align .wl-hud{background:#0008;top:auto;bottom:16px;transform:translateX(-50%)}
   .wl-hud b{font-size:20px}
   .wl-hud button{pointer-events:auto;margin-top:8px;background:#ffffff26;color:#fff;border:0;border-radius:999px;padding:8px 16px;font:inherit}
-  .wl-menu{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:3;background:#000a;color:#fff;border:1px solid #ffffff40;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:700;opacity:.35;transition:opacity .2s}
-  .wl-menu:hover,.wl-menu:focus{opacity:1}
-  .wl.ph-scan .wl-menu{display:none}
+  .wl-dock{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:3;display:flex;gap:8px;direction:rtl}
+  .wl-dock button{background:#000b;color:#fff;border:1px solid #ffffff40;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:700;white-space:nowrap}
+  .wl-dock .done{display:none;background:#35d07f;color:#06210f;border-color:transparent;font-size:16px;padding:11px 20px;box-shadow:0 6px 20px #0008}
+  .wl.ph-align .wl-dock .done,.wl.ph-test .wl-dock .done{display:block}
+  .wl:not(.ph-align):not(.ph-test) .wl-dock{left:auto;right:max(10px,env(safe-area-inset-right));transform:none;opacity:.4}
+  .wl.ph-scan .wl-dock{display:none}
   .wl-warn{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#ffb020;color:#111;border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px;display:none;white-space:nowrap}
   .wl.warn .wl-warn{display:block}
 
@@ -119,7 +122,7 @@ function injectCss() {
   .wc-note{font-size:13.5px;color:var(--muted,#9aa8bd);line-height:1.55;margin-top:8px}
   .wc-good{color:#35d07f;font-weight:700}.wc-warn{color:#ffb020;font-weight:700}
   .wc-sync{font-variant-numeric:tabular-nums;direction:ltr;display:inline-block;min-width:62px;text-align:center;border-radius:8px;padding:2px 6px;font-size:13px;font-weight:700}
-  @media (max-width:560px){.wc-qr .q{width:160px;height:160px}.wc h3{font-size:19px}}
+  @media (max-width:560px){.wc-qr .q{width:160px;height:160px}.wc h3{font-size:19px}.wc-steps{justify-content:center}.wc-steps button:not(.on) span{display:none}.wc-steps button:not(.on){padding:7px 9px}}
   `;
   document.head.appendChild(st);
 }
@@ -173,12 +176,17 @@ export function startScreen(room, opts = {}) {
   document.body.appendChild(root);
   document.body.classList.add("wallscreen");
   // המכשיר השולט שהוא גם חלק מהמסך: כפתור קטן לחזרה ללוח הבקרה
+  // בכיוון במגע / בדיקת סנכרון: כפתור גדול "סיימתי" שמחזיר ישר לשלב הבא
   if (opts.onMenu) {
-    const b = document.createElement("button");
-    b.className = "wl-menu"; b.textContent = "⚙ שליטה";
-    b.addEventListener("pointerdown", e => e.stopPropagation());
-    b.addEventListener("click", e => { e.stopPropagation(); opts.onMenu(); });
-    root.appendChild(b);
+    const d = document.createElement("div");
+    d.className = "wl-dock";
+    d.innerHTML = `<button class="done"></button><button class="menu">⚙ שליטה</button>`;
+    d.addEventListener("pointerdown", e => e.stopPropagation());
+    d.querySelector(".menu").onclick = e => { e.stopPropagation(); opts.onMenu(null); };
+    d.querySelector(".done").onclick = e => { e.stopPropagation(); opts.onMenu((room.wall.ph || "") === "test" ? "calib" : "frame"); };
+    root.appendChild(d);
+    const txt = () => { d.querySelector(".done").textContent = room.wall.ph === "test" ? "✓ חזרה" : "✓ סיימתי לכוון"; };
+    room.on("wall", txt); txt();
   }
   const q = s => root.querySelector(s);
   const el = { world: q(".wl-world"), pat: q(".wl-pat"), frame: q(".wl-frame"), player: q(".wl-player"), idle: q(".wl-idle"),
@@ -387,9 +395,9 @@ export function startScreen(room, opts = {}) {
 //  המכשיר השולט
 // =====================================================================
 let openCtl = null;
-export function openController(room, { joinUrl, onClose, self = null, transport = null } = {}) {
+export function openController(room, { joinUrl, onClose, self = null, transport = null, startStep = null } = {}) {
   injectCss();
-  if (openCtl) return openCtl;
+  if (openCtl) { if (startStep) openCtl.go(startStep); return openCtl; }
   // self: { on(): bool, set(on) } - האם גם המכשיר הזה (השולט) הוא אחד המסכים
   const root = document.createElement("div");
   root.className = "wc";
@@ -400,7 +408,7 @@ export function openController(room, { joinUrl, onClose, self = null, transport 
   document.body.appendChild(root);
   const body = root.querySelector(".wc-in");
   const STEPS = [["connect", "חיבור"], ["arrange", "סידור"], ["calib", "כיול מדויק"], ["frame", "תמונה"], ["play", "הפעלה"]];
-  let step = room.wall.ph === "play" ? "play" : "connect";
+  let step = startStep || (room.wall.ph === "play" ? "play" : "connect");
   let view = null;        // { update() } של השלב הנוכחי
   let cam = null;         // זרם המצלמה
   const offs = [];
@@ -441,7 +449,8 @@ export function openController(room, { joinUrl, onClose, self = null, transport 
   function renderSteps() {
     const bar = root.querySelector(".wc-steps");
     const order = STEPS.map(s => s[0]);
-    bar.innerHTML = STEPS.map(([k, t], i) => `<button data-s="${k}" class="${k === step ? "on" : order.indexOf(step) > i ? "done" : ""}"><i>${i + 1}</i>${t}</button>`).join("");
+    bar.innerHTML = STEPS.map(([k, t], i) => `<button data-s="${k}" class="${k === step ? "on" : order.indexOf(step) > i ? "done" : ""}" title="${t}"><i>${i + 1}</i><span>${t}</span></button>`).join("");
+    bar.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest" });
     bar.onclick = e => { const b = e.target.closest("[data-s]"); if (b) go(b.dataset.s); };
   }
   function go(s) {
@@ -603,19 +612,30 @@ export function openController(room, { joinUrl, onClose, self = null, transport 
       <h3>כיול מדויק</h3>
       <p class="lead">מעכשיו לא מזיזים את הטלפונים. בוחרים שיטה:</p>
       <div class="wc-opts">
-        <button class="wc-opt" data-m="cam"><b>📷 סריקה במצלמה (מומלץ)</b><span>מצלמים את כל הטלפונים מלפנים במכשיר הזה, וכל טלפון מהבהב בתורו. מודד לבד את המיקום, הסיבוב, הגודל האמיתי של כל מסך והמסגרות שביניהם, בדיוק של עשיריות מילימטר.</span></button>
+        <button class="wc-opt" data-m="cam" style="display:none"><b>📷 סריקה במצלמה (מומלץ)</b><span>מצלמים את כל הטלפונים מלפנים במכשיר הזה, וכל טלפון מהבהב בתורו. מודד לבד את המיקום, הסיבוב, הגודל האמיתי של כל מסך והמסגרות שביניהם, בדיוק של עשיריות מילימטר.</span></button>
         <button class="wc-opt" data-m="touch"><b>✋ כיוון במגע</b><span>על כל הטלפונים מופיעה רשת של קווים. גוררים וצובטים על כל טלפון עד שהקווים ממשיכים ישר מטלפון לטלפון. בלי מצלמה.</span></button>
         <button class="wc-opt" data-m="test"><b>⏱ בדיקת סנכרון</b><span>פס שזז לרוחב כל הטלפונים ושעון עם מאיות שנייה - רואים בעין שכולם באותו רגע בדיוק.</span></button>
       </div>
       <div class="pane"></div>`;
     const pane = body.querySelector(".pane");
+    const me = !!self?.on();
+    // צילום רק אם במכשיר הזה יש מצלמה, והוא לא אחד המסכים (מכשיר לא יכול לצלם את עצמו)
+    if (!me) hasCamera().then(ok => { const b = body.querySelector('[data-m="cam"]'); if (b && ok) b.style.display = ""; });
     let mode = room.wall.ph === "align" ? "touch" : room.wall.ph === "test" ? "test" : null;
+    if (me && mode) mode = null;
     const pick = m => {
       mode = m;
       body.querySelectorAll(".wc-opt").forEach(b => b.classList.toggle("on", b.dataset.m === m));
       stopCam();
       pane.innerHTML = "";
       if (m === "cam") camPane(pane);
+      if (m === "touch" && me) {
+        // הטלפון הזה הוא אחד המסכים: סוגרים מיד את לוח הבקרה כדי שהרשת תופיע גם עליו
+        setPh("align");
+        setTimeout(close, 150);
+        return;
+      }
+      if (m === "test" && me) { setPh("test"); setTimeout(close, 150); return; }
       if (m === "touch") {
         setPh("align");
         pane.innerHTML = `<div class="wc-card"><b>על הטלפונים מופיעה עכשיו רשת.</b>
@@ -625,9 +645,9 @@ export function openController(room, { joinUrl, onClose, self = null, transport 
     };
     body.querySelector(".wc-opts").onclick = e => { const b = e.target.closest(".wc-opt"); if (b) pick(b.dataset.m); };
     if (mode) pick(mode);
-    if (self?.on()) {
-      const n = document.createElement("div"); n.className = "wc-note";
-      n.innerHTML = `הטלפון הזה הוא חלק מהמסך: לכיוון שלו, בחרו "כיוון במגע", סגרו את החלון הזה (✕) והניחו אותו במקום - הרשת תופיע גם עליו. "⚙ שליטה" בפינה מחזיר לכאן.`;
+    if (me) {
+      const n = document.createElement("div"); n.className = "wc-card";
+      n.innerHTML = `<b>הטלפון הזה הוא אחד המסכים.</b><div class="wc-note" style="font-size:15px">בוחרים "כיוון במגע" - החלון הזה נסגר מיד והרשת מופיעה על כל הטלפונים, כולל זה. מניחים אותו במקום, מכוונים בגרירה, ולוחצים על "✓ סיימתי לכוון" שלמעלה במסך - וחוזרים ישר לשלב הבא.</div>`;
       body.appendChild(n);
     }
     body.appendChild(foot("arrange", () => go("frame")));
@@ -868,8 +888,13 @@ export function openController(room, { joinUrl, onClose, self = null, transport 
   renderSteps();
   go(step);
   adopt();
-  openCtl = { close };
+  openCtl = { close, go };
   return openCtl;
+}
+
+async function hasCamera() {
+  try { return !!navigator.mediaDevices?.getUserMedia && (await navigator.mediaDevices.enumerateDevices()).some(d => d.kind === "videoinput"); }
+  catch (e) { return false; }
 }
 
 let qrP = null;
