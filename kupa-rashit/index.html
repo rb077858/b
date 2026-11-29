@@ -242,7 +242,7 @@
         const r = await Room.join(rid, WALL_RID ? "screen" : "viewer");
         adoptRoom(r);
         if (WALL_RID) {
-          const { startScreen } = await import("./wall.js?v=20261129a");
+          const { startScreen } = await import("./wall.js?v=20261129b");
           wallScreen = startScreen(r);
           if (idle) wallScreen.setIdle(idle);
         }
@@ -281,7 +281,7 @@
     async function openWall() {
       try {
         const r = await ensureRoom();
-        const { openController } = await import("./wall.js?v=20261129a");
+        const { openController } = await import("./wall.js?v=20261129b");
         openController(r, { joinUrl: wallUrl(r.rid) });
       } catch (e) { console.warn(e); alert("לא הצלחנו לפתוח את המסך הענק (אין חיבור למסד הנתונים). נסו שוב."); }
     }

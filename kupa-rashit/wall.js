@@ -8,7 +8,7 @@
 //  • כל הטלפונים מסונכרנים לאותו פריים דרך ציר הזמן של החדר (room.js) והשעון המשותף (clock.js).
 // =====================================================================
 import { clock } from "./clock.js?v=20261129a";
-import * as G from "./wallgeo.js?v=20261129a";
+import * as G from "./wallgeo.js?v=20261129b";
 import { myName, setMyName } from "./room.js?v=20261129a";
 
 const COLORS = ["#ff4d6d", "#3fa9f5", "#35d07f", "#ffb020", "#a66cff", "#ff7a3d", "#2dd4bf", "#f472b6", "#60a5fa", "#facc15", "#4ade80", "#fb7185"];
@@ -33,12 +33,12 @@ function injectCss() {
   .wl-frame{position:absolute;overflow:hidden}
   .wl-player{position:absolute;inset:0;display:none}
   .wl.ph-play .wl-player{display:block}
-  .wl-idle{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(120% 120% at 70% 0%,var(--bg2,#1a2a44),var(--bg,#0f1724) 70%);color:var(--text,#fff)}
+  .wl-idle{position:absolute;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(120% 120% at 70% 0%,var(--bg2,#1a2a44),var(--bg,#0f1724) 70%);color:var(--text,#fff)}
   .wl.ph-play.idle .wl-idle{display:flex}
   .wl.ph-play.idle .wl-player{display:none}
-  .wl-idle .t{font-weight:800;line-height:1.15}
-  .wl-idle .s{opacity:.75;margin-top:.4em;white-space:pre-line}
-  .wl-idle .c{font-weight:800;color:var(--accent,#3fa9f5);font-variant-numeric:tabular-nums;margin-top:.3em}
+  .wl-idle .t{font-weight:800;line-height:1.15;max-width:92%}
+  .wl-idle .s{opacity:.75;margin-top:.35em;white-space:pre-line;max-width:92%;line-height:1.35}
+  .wl-idle .c{font-weight:800;color:var(--accent,#3fa9f5);font-variant-numeric:tabular-nums;margin-top:.15em;line-height:1;direction:ltr;letter-spacing:.02em}
   .wl-bar,.wl-clock{position:absolute;display:none}
   .wl.ph-test .wl-bar,.wl.ph-test .wl-clock{display:block}
   .wl-bar{top:0;background:#fff}
@@ -130,6 +130,12 @@ function frameOf(wall) {
   if (frCache.k !== k) frCache = { k, v: G.computeFrame(layoutsOf(wall.scr), dimsOf(wall.scr)) || { x: 0, y: 0, w: 160, h: 90 } };
   return frCache.v;
 }
+let irCache = { k: "", v: null };
+function idleRect(wall) {
+  const k = JSON.stringify(wall.scr || {});
+  if (irCache.k !== k) irCache = { k, v: G.computeFrame(layoutsOf(wall.scr), dimsOf(wall.scr), { mode: "fill" }) || frameOf(wall) };
+  return irCache.v;
+}
 function wallBox(wall) {
   const pts = [];
   for (const e of Object.values(wall.scr || {})) if (e?.s) pts.push(...G.corners(e, e.w, e.h));
@@ -143,11 +149,12 @@ export function startScreen(room, opts = {}) {
   injectCss();
   const me = room.mid;
   const root = document.createElement("div");
-  root.className = "wl ph-setup nolayout";
+  root.className = "wl ph-setup nolayout idle";
   root.innerHTML = `
     <div class="wl-world">
       <svg class="wl-pat" xmlns="http://www.w3.org/2000/svg"></svg>
-      <div class="wl-frame"><div class="wl-player"></div><div class="wl-idle"><div class="t"></div><div class="s"></div><div class="c"></div></div></div>
+      <div class="wl-frame"><div class="wl-player"></div></div>
+      <div class="wl-idle"><div class="t"></div><div class="s"></div><div class="c"></div></div>
       <div class="wl-bar"></div><div class="wl-clock"></div>
     </div>
     <div class="wl-flash"></div><div class="wl-mark"></div>
@@ -265,9 +272,12 @@ export function startScreen(room, opts = {}) {
       Object.assign(el.frame.style, { left: fr.x + "px", top: fr.y + "px", width: fr.w + "px", height: fr.h + "px" });
       root.style.setProperty("--kp-fit", fr.mode === "fill" ? "cover" : "contain");
       const fs = fr.h;
-      el.idle.querySelector(".t").style.fontSize = fs * 0.13 + "px";
-      el.idle.querySelector(".s").style.fontSize = fs * 0.06 + "px";
-      el.idle.querySelector(".c").style.fontSize = fs * 0.16 + "px";
+      // מסך ההמתנה הוא לא וידאו - הוא ממלא את כל השטח המשותף (לא רק 16:9), והטיימר הכי גדול שנכנס
+      const ir = idleRect(w);
+      Object.assign(el.idle.style, { left: ir.x + "px", top: ir.y + "px", width: ir.w + "px", height: ir.h + "px" });
+      el.idle.querySelector(".t").style.fontSize = Math.min(ir.h * 0.1, ir.w / 11) + "px";
+      el.idle.querySelector(".s").style.fontSize = Math.min(ir.h * 0.045, ir.w / 24) + "px";
+      el.idle.querySelector(".c").style.fontSize = Math.min(ir.h * 0.3, ir.w / 4.5) + "px";
       const b = wallBox(w);
       Object.assign(el.bar.style, { height: (b.y + b.h + 20) + "px", top: (b.y - 10) + "px", width: Math.max(2, b.w * 0.012) + "px" });
       Object.assign(el.clk.style, { fontSize: fr.h * 0.3 + "px", left: fr.x + fr.w / 2 + "px", top: fr.y + fr.h / 2 + "px", transform: "translate(-50%,-50%)" });

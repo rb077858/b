@@ -333,9 +333,9 @@ export function computeFrame(Ls, dims, { mode = "exact", aspect = 16 / 9, gap = 
     const wx = b.x + (i + 0.5) * cell, wy = b.y + (j + 0.5) * cell;
     for (const id of ids) { const [px, py] = toPhone(Ls[id], wx, wy); if (px >= 0 && py >= 0 && px <= dims[id].w && py <= dims[id].h) { g[j * W + i] = 1; break; } }
   }
-  // סגירה מורפולוגית: ממלאת את הרווחים בין טלפונים צמודים
-  const r = Math.round(gap / 2 / cell);
-  if (r > 0) g = erode(dilate(g, W, Hh, r), W, Hh, r, g);
+  // הרווחים בין טלפונים צמודים (המסגרות) נחשבים מכוסים: רצף ריק קצר שיש מסך משני צדדיו
+  const maxGap = Math.round(gap / cell);
+  for (let pass = 0; pass < 2; pass++) g = bridge(g, W, Hh, maxGap);
   // סכומים מצטברים
   const S = new Int32Array((W + 1) * (Hh + 1));
   for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) S[(j + 1) * (W + 1) + i + 1] = g[j * W + i] + S[j * (W + 1) + i + 1] + S[(j + 1) * (W + 1) + i] - S[j * (W + 1) + i];
@@ -382,26 +382,18 @@ export function computeFrame(Ls, dims, { mode = "exact", aspect = 16 / 9, gap = 
   if (mode !== "fill") { const nh = fw / aspect; fy += (fh - nh) / 2; fh = nh; }
   return { x: fx, y: fy, w: fw, h: fh, mode };
 }
-function dilate(g, W, H, r) {
-  const t = new Uint8Array(W * H), o = new Uint8Array(W * H);
-  for (let j = 0; j < H; j++) { let last = -1e9; for (let i = 0; i < W; i++) { if (g[j * W + i]) last = i; if (i - last <= r) t[j * W + i] = 1; } last = 1e9; for (let i = W - 1; i >= 0; i--) { if (g[j * W + i]) last = i; if (last - i <= r) t[j * W + i] = 1; } }
-  for (let i = 0; i < W; i++) { let last = -1e9; for (let j = 0; j < H; j++) { if (t[j * W + i]) last = j; if (j - last <= r) o[j * W + i] = 1; } last = 1e9; for (let j = H - 1; j >= 0; j--) { if (t[j * W + i]) last = j; if (last - j <= r) o[j * W + i] = 1; } }
-  return o;
-}
-function erode(g, W, H, r, orig) {
-  const inv = new Uint8Array(W * H); for (let i = 0; i < inv.length; i++) inv[i] = g[i] ? 0 : 1;
-  // מחוץ לגבולות נחשב "ריק" כדי לא להרחיב את הקיר החוצה
-  const d = dilateEdge(inv, W, H, r);
-  const o = new Uint8Array(W * H);
-  for (let i = 0; i < o.length; i++) o[i] = (d[i] ? 0 : 1) | orig[i];
-  return o;
-}
-function dilateEdge(g, W, H, r) {
-  const pad = new Uint8Array((W + 2) * (H + 2)).fill(1);
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) pad[(j + 1) * (W + 2) + i + 1] = g[j * W + i];
-  const d = dilate(pad, W + 2, H + 2, r);
-  const o = new Uint8Array(W * H);
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) o[j * W + i] = d[(j + 1) * (W + 2) + i + 1];
+function bridge(g, W, H, n) {
+  const o = g.slice();
+  const run = (get, set, len) => {
+    let last = -1;
+    for (let k = 0; k < len; k++) {
+      if (!get(k)) continue;
+      if (last >= 0 && k - last - 1 > 0 && k - last - 1 <= n) for (let m = last + 1; m < k; m++) set(m);
+      last = k;
+    }
+  };
+  for (let j = 0; j < H; j++) run(i => g[j * W + i], i => { o[j * W + i] = 1; }, W);
+  for (let i = 0; i < W; i++) run(j => g[j * W + i], j => { o[j * W + i] = 1; }, H);
   return o;
 }
 
