@@ -241,8 +241,10 @@
         const { Room } = await roomMod();
         const r = await Room.join(rid, WALL_RID ? "screen" : "viewer");
         adoptRoom(r);
+        // יוצר המסך הענק שחזר (רענון) וגם היה אחד המסכים
+        try { if (r.isHost && !WALL_RID && localStorage.getItem(selfKey(rid))) await setSelfScreen(true); } catch (e) {}
         if (WALL_RID) {
-          const { startScreen } = await import("./wall.js?v=20261129b");
+          const { startScreen } = await import("./wall.js?v=20261129c");
           wallScreen = startScreen(r);
           if (idle) wallScreen.setIdle(idle);
         }
@@ -281,9 +283,29 @@
     async function openWall() {
       try {
         const r = await ensureRoom();
-        const { openController } = await import("./wall.js?v=20261129b");
-        openController(r, { joinUrl: wallUrl(r.rid) });
+        const { openController } = await import("./wall.js?v=20261129c");
+        openController(r, {
+          joinUrl: wallUrl(r.rid),
+          self: { on: () => !!wallScreen, set: setSelfScreen },
+          transport: { toggle: () => player?.toggle(), skip: s => player?.skip(s), live: () => player?.goLive(true) }
+        });
       } catch (e) { console.warn(e); alert("לא הצלחנו לפתוח את המסך הענק (אין חיבור למסד הנתונים). נסו שוב."); }
+    }
+    // המכשיר השולט יכול להיות גם אחד הטלפונים של המסך הענק
+    const selfKey = rid => "kr-self-screen-" + rid;
+    async function setSelfScreen(on) {
+      if (!room?.isHost || on === !!wallScreen) return;
+      const { startScreen } = await import("./wall.js?v=20261129c");
+      if (on) {
+        wallScreen = startScreen(room, { onMenu: openWall });
+        if (idle) wallScreen.setIdle(idle);
+      } else {
+        wallScreen.destroy(); wallScreen = null;
+        room.setWall({ ["scr." + room.mid]: undefined });
+      }
+      try { on ? localStorage.setItem(selfKey(room.rid), "1") : localStorage.removeItem(selfKey(room.rid)); } catch (e) {}
+      // הנגן עובר למסך הענק (או חוזר לדף)
+      if (playing) { stopPlayer(true); tick(); }
     }
 
     if (PREVIEW) {
@@ -435,8 +457,8 @@
         bare: !!wallScreen, texts: cfg.texts, fallbackUrl: cfg.defaults.liveUrl,
         onEnd: () => { finished.add(key); stopPlayer(); tick(); },
         now: syncNow, shareUrl, roomUrl,
-        createRoom: wallScreen ? null : createRoom,
-        openWall: wallScreen ? null : openWall,
+        createRoom: WALL_RID ? null : createRoom,
+        openWall: WALL_RID ? null : openWall,
         onUnsync: () => { room = null; clearShareHash(); }
       });
       if (wallScreen) { player.el.video.muted = true; wallScreen.setPlayer(player); }

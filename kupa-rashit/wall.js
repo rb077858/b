@@ -61,6 +61,9 @@ function injectCss() {
   .wl.ph-align .wl-hud{background:#0008;top:auto;bottom:16px;transform:translateX(-50%)}
   .wl-hud b{font-size:20px}
   .wl-hud button{pointer-events:auto;margin-top:8px;background:#ffffff26;color:#fff;border:0;border-radius:999px;padding:8px 16px;font:inherit}
+  .wl-menu{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:3;background:#000a;color:#fff;border:1px solid #ffffff40;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:700;opacity:.35;transition:opacity .2s}
+  .wl-menu:hover,.wl-menu:focus{opacity:1}
+  .wl.ph-scan .wl-menu{display:none}
   .wl-warn{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#ffb020;color:#111;border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px;display:none;white-space:nowrap}
   .wl.warn .wl-warn{display:block}
 
@@ -169,6 +172,14 @@ export function startScreen(room, opts = {}) {
     <div class="wl-warn"></div>`;
   document.body.appendChild(root);
   document.body.classList.add("wallscreen");
+  // המכשיר השולט שהוא גם חלק מהמסך: כפתור קטן לחזרה ללוח הבקרה
+  if (opts.onMenu) {
+    const b = document.createElement("button");
+    b.className = "wl-menu"; b.textContent = "⚙ שליטה";
+    b.addEventListener("pointerdown", e => e.stopPropagation());
+    b.addEventListener("click", e => { e.stopPropagation(); opts.onMenu(); });
+    root.appendChild(b);
+  }
   const q = s => root.querySelector(s);
   const el = { world: q(".wl-world"), pat: q(".wl-pat"), frame: q(".wl-frame"), player: q(".wl-player"), idle: q(".wl-idle"),
     bar: q(".wl-bar"), clk: q(".wl-clock"), flash: q(".wl-flash"), mark: q(".wl-mark"), ui: q(".wl-ui"), num: q(".wl-num"),
@@ -178,7 +189,7 @@ export function startScreen(room, opts = {}) {
   let local = null;        // מיקום מקומי בזמן מחוות מגע
   let player = null;
   let lastKey = "", lastPat = "", lastPh = "";
-  let lock = null;
+  let lock = null, dead = false;
 
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   const report = () => room.report({ role: "screen", n: name, scr: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1, fs: !!fsEl(), o: screen.orientation?.type || (innerWidth > innerHeight ? "landscape" : "portrait") } });
@@ -286,7 +297,7 @@ export function startScreen(room, opts = {}) {
 
   // ---- לולאת ציור ----
   function frame(ts) {
-    if (root.isConnected === false) return;
+    if (dead || root.isConnected === false) return;
     const w = room.wall, ph = w.ph || "setup";
     if (ph !== lastPh) {
       root.classList.remove("ph-" + lastPh); root.classList.add("ph-" + ph); lastPh = ph;
@@ -368,7 +379,7 @@ export function startScreen(room, opts = {}) {
       el.idle.querySelector(".s").textContent = sub || "";
       el.idle.querySelector(".c").textContent = count || "";
     },
-    destroy() { root.remove(); document.body.classList.remove("wallscreen"); }
+    destroy() { root.remove(); document.body.classList.remove("wallscreen"); dead = true; room.me.role = room.isHost ? "host" : room.me.role; room.report({ role: room.me.role }); }
   };
 }
 
@@ -376,9 +387,10 @@ export function startScreen(room, opts = {}) {
 //  המכשיר השולט
 // =====================================================================
 let openCtl = null;
-export function openController(room, { joinUrl, onClose } = {}) {
+export function openController(room, { joinUrl, onClose, self = null, transport = null } = {}) {
   injectCss();
   if (openCtl) return openCtl;
+  // self: { on(): bool, set(on) } - האם גם המכשיר הזה (השולט) הוא אחד המסכים
   const root = document.createElement("div");
   root.className = "wc";
   root.innerHTML = `
@@ -397,6 +409,7 @@ export function openController(room, { joinUrl, onClose } = {}) {
     .filter(([, m]) => m.role === "screen" && room.fresh(m) && m.scr?.w)
     .map(([id, m]) => ({ id, m, e: room.wall.scr?.[id] }))
     .sort((a, b) => (a.e?.c ?? 99) - (b.e?.c ?? 99));
+  const isMe = s => s.id === room.mid;
   const nameOf = s => s.e?.n || s.m.n || `טלפון ${(s.e?.c ?? 0) + 1}`;
   const colorOf = s => COLORS[(s.e?.c ?? 0) % COLORS.length];
 
@@ -458,6 +471,7 @@ export function openController(room, { joinUrl, onClose } = {}) {
         <div class="wc-row"><button class="wc-btn sm" data-copy>העתקה</button>${navigator.share ? `<button class="wc-btn sm alt" data-share>שליחה...</button>` : ""}</div>
         <div class="wc-note">המכשיר הזה הוא השלט. אם רוצים לכייל במצלמה, הוא צריך להיות מכשיר נוסף (לא אחד מהמסכים).</div>
       </div></div>
+      ${self ? `<div class="wc-card wc-row" style="justify-content:space-between"><div><b>📱 גם הטלפון הזה חלק מהמסך</b><div class="wc-note" style="margin:2px 0 0">הוא יציג חלק מהתמונה כמו כולם. כפתור "⚙ שליטה" קטן בפינה מחזיר לכאן.</div></div><button class="wc-btn sm" data-self></button></div>` : ""}
       <div class="wc-card"><div class="wc-row" style="justify-content:space-between"><b>טלפונים מחוברים</b><span class="cnt wc-note" style="margin:0"></span></div><div class="wc-list" style="margin-top:10px"></div></div>`;
     body.querySelector(".wc-link").textContent = joinUrl;
     body.querySelector("[data-copy]").onclick = async e => { try { await navigator.clipboard.writeText(joinUrl); e.target.textContent = "הועתק ✓"; } catch (er) { prompt("העתיקו:", joinUrl); } };
@@ -468,6 +482,10 @@ export function openController(room, { joinUrl, onClose } = {}) {
     }).catch(() => { const q = body.querySelector(".q"); if (q) q.style.display = "none"; });
     const f = foot(null, () => go("arrange"));
     body.appendChild(f);
+    const bSelf = body.querySelector("[data-self]");
+    const selfUi = () => { if (bSelf) { const on = self.on(); bSelf.textContent = on ? "כן ✓" : "הוספה"; bSelf.classList.toggle("alt", on); } };
+    if (bSelf) bSelf.onclick = async () => { await self.set(!self.on()); selfUi(); };
+    selfUi();
     const list = body.querySelector(".wc-list");
     const upd = () => {
       const ss = screens();
@@ -479,7 +497,7 @@ export function openController(room, { joinUrl, onClose } = {}) {
         <div class="wc-item" data-id="${s.id}">
           <span class="wc-sw" style="background:${colorOf(s)}">${(s.e?.c ?? 0) + 1}</span>
           <input value="${esc(nameOf(s))}" maxlength="24" aria-label="שם">
-          <span class="meta"><bdi dir="ltr">${s.m.scr.w}×${s.m.scr.h}</bdi> · ${s.m.scr.fs ? '<span class="ok">מסך מלא ✓</span>' : '<span class="bad">לא במסך מלא</span>'}</span>
+          <span class="meta">${isMe(s) ? "<b>המכשיר הזה</b> · " : ""}<bdi dir="ltr">${s.m.scr.w}×${s.m.scr.h}</bdi> · ${s.m.scr.fs ? '<span class="ok">מסך מלא ✓</span>' : '<span class="bad">לא במסך מלא</span>'}</span>
           <button class="wc-btn sm alt" data-id-flash>זיהוי</button>
           <button class="wc-btn sm alt" data-rm aria-label="הסרה">✕</button>
         </div>`).join("") : `<div class="wc-empty">עוד אין טלפונים. פתחו את הקישור בטלפון הראשון...</div>`;
@@ -607,6 +625,11 @@ export function openController(room, { joinUrl, onClose } = {}) {
     };
     body.querySelector(".wc-opts").onclick = e => { const b = e.target.closest(".wc-opt"); if (b) pick(b.dataset.m); };
     if (mode) pick(mode);
+    if (self?.on()) {
+      const n = document.createElement("div"); n.className = "wc-note";
+      n.innerHTML = `הטלפון הזה הוא חלק מהמסך: לכיוון שלו, בחרו "כיוון במגע", סגרו את החלון הזה (✕) והניחו אותו במקום - הרשת תופיע גם עליו. "⚙ שליטה" בפינה מחזיר לכאן.`;
+      body.appendChild(n);
+    }
     body.appendChild(foot("arrange", () => go("frame")));
     return { update() {} };
   }
@@ -630,7 +653,8 @@ export function openController(room, { joinUrl, onClose } = {}) {
       } catch (e) { msg.innerHTML = `<span class="wc-warn">אין גישה למצלמה.</span> אפשר לאשר גישה בהגדרות הדפדפן, או להשתמש בכיוון במגע.`; bScan.disabled = true; }
     })();
     bScan.onclick = async () => {
-      const ss = screens().filter(s => s.e?.s);
+      // מכשיר לא יכול לצלם את עצמו: הוא ממוקם אחר כך בכיוון במגע
+      const ss = screens().filter(s => s.e?.s && !isMe(s));
       if (!ss.length || !video.videoWidth) return;
       bScan.disabled = true; bSave.style.display = "none";
       video.style.display = ""; canvas.style.display = "none"; pane.querySelector(".guide").style.display = "";
@@ -642,11 +666,13 @@ export function openController(room, { joinUrl, onClose } = {}) {
         video.style.display = "none"; canvas.style.display = ""; pane.querySelector(".guide").style.display = "none";
         const found = Object.keys(result.L || {});
         const missing = ss.filter(s => !found.includes(s.id)).map(nameOf);
+        const meToo = screens().some(isMe);
         const err = Math.max(0, ...Object.values(result.err || {}));
         if (!found.length) msg.innerHTML = `<span class="wc-warn">לא זוהו טלפונים.</span> ודאו שכולם בתמונה, שהבהירות שלהם גבוהה, ושהמכשיר יציב, ונסו שוב.`;
         else {
           msg.innerHTML = (missing.length ? `<span class="wc-warn">לא זוהו: ${missing.map(esc).join(", ")}.</span> ` : `<span class="wc-good">זוהו כל ${found.length} הטלפונים ✓</span> `) +
-            `דיוק משוער: ±${err < 0.1 ? "0.1" : err.toFixed(1)} מ"מ. ${err > 1.5 ? "כדאי לסרוק שוב ממרחק קטן יותר / יציב יותר." : ""}`;
+            `דיוק משוער: ±${err < 0.1 ? "0.1" : err.toFixed(1)} מ"מ. ${err > 1.5 ? "כדאי לסרוק שוב ממרחק קטן יותר / יציב יותר." : ""}` +
+            (meToo ? `<br>הטלפון הזה לא יכול לצלם את עצמו: אחרי השמירה, הניחו אותו במקום, בחרו "כיוון במגע" וגררו את התמונה עליו עד שהקווים ממשיכים ישר.` : "");
           bSave.style.display = "";
         }
       } catch (e) { console.error(e); msg.innerHTML = `<span class="wc-warn">הסריקה נכשלה.</span> ${esc(e.message || "")}`; prog.style.display = "none"; }
@@ -798,6 +824,7 @@ export function openController(room, { joinUrl, onClose } = {}) {
       <h3>המסך הענק פועל ▶</h3>
       <p class="lead">כל הטלפונים מציגים עכשיו את השידור, מסונכרנים לאותו פריים. ניגון, השהיה ודילוג - מהנגן במכשיר הזה (סגרו את החלון הזה). אם השידור עוד לא התחיל, יוצג עליהם מסך המתנה.</p>
       <div class="wc-card"><div class="wc-row" style="justify-content:space-between"><b>מצב הטלפונים</b><span class="wc-note" style="margin:0">סטייה = כמה הטלפון לפני/אחרי (באלפיות שנייה)</span></div><div class="wc-list" style="margin-top:10px"></div></div>
+      ${transport ? `<div class="wc-card wc-row" style="justify-content:center"><button class="wc-btn alt" data-t="back">↺ 10</button><button class="wc-btn" data-t="toggle">⏯ ניגון / השהיה</button><button class="wc-btn alt" data-t="fwd">10 ↻</button><button class="wc-btn alt" data-t="live">● לשידור החי</button></div>` : ""}
       <div class="wc-row"><button class="wc-btn alt" data-test>⏱ בדיקת סנכרון</button><button class="wc-btn alt" data-stop>עצירת המסך הענק</button></div>`;
     const list = body.querySelector(".wc-list");
     const upd = () => {
@@ -821,6 +848,7 @@ export function openController(room, { joinUrl, onClose } = {}) {
       const f = e.target.closest("[data-fine]"); if (f) room.setWall({ ["scr." + id]: { ...e0, fine: (e0.fine || 0) + +f.dataset.fine } });
     };
     body.querySelector("[data-test]").onclick = () => go("calib");
+    body.querySelectorAll("[data-t]").forEach(b => b.onclick = () => ({ back: () => transport.skip(-10), fwd: () => transport.skip(10), toggle: () => transport.toggle(), live: () => transport.live() })[b.dataset.t]());
     body.querySelector("[data-stop]").onclick = () => go("connect");
     const t = setInterval(upd, 1500); offs.push(() => clearInterval(t));
     upd();
