@@ -326,7 +326,7 @@ export function computeFrame(Ls, dims, { mode = "exact", aspect = 16 / 9, gap = 
   if (!ids.length) return null;
   const pts = []; for (const id of ids) pts.push(...corners(Ls[id], dims[id].w, dims[id].h));
   const b = bbox(pts);
-  const cell = Math.max(0.5, Math.max(b.w, b.h) / 500);
+  const cell = Math.max(0.5, Math.max(b.w, b.h) / 300);
   const W = Math.ceil(b.w / cell) + 1, Hh = Math.ceil(b.h / cell) + 1;
   let g = new Uint8Array(W * Hh);
   for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) {

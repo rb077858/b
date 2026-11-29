@@ -8,7 +8,7 @@
 //  • כל הטלפונים מסונכרנים לאותו פריים דרך ציר הזמן של החדר (room.js) והשעון המשותף (clock.js).
 // =====================================================================
 import { clock } from "./clock.js?v=20261129a";
-import * as G from "./wallgeo.js?v=20261129b";
+import * as G from "./wallgeo.js?v=20261129f";
 import { myName, setMyName } from "./room.js?v=20261129a";
 
 const COLORS = ["#ff4d6d", "#3fa9f5", "#35d07f", "#ffb020", "#a66cff", "#ff7a3d", "#2dd4bf", "#f472b6", "#60a5fa", "#facc15", "#4ade80", "#fb7185"];
@@ -130,10 +130,12 @@ function injectCss() {
 const dimsOf = scr => Object.fromEntries(Object.entries(scr || {}).filter(([, e]) => e && e.w && e.h && e.s).map(([id, e]) => [id, { w: e.w, h: e.h }]));
 const layoutsOf = scr => Object.fromEntries(Object.entries(scr || {}).filter(([, e]) => e && e.w && e.h && e.s).map(([id, e]) => [id, { x: e.x, y: e.y, s: e.s, th: e.th || 0 }]));
 let frCache = { k: "", v: null };
+// המסגרת תמיד מחושבת מהמיקומים הנוכחיים (נשמר רק הסוג: מדויק / מילוי),
+// כך שהיא מתעדכנת מיד כשמזיזים/מגדילים טלפון בכיוון במגע. כל הטלפונים מחשבים אותה זהה.
 function frameOf(wall) {
-  if (wall.fr && wall.fr.w > 0) return wall.fr;
-  const k = JSON.stringify(wall.scr || {});
-  if (frCache.k !== k) frCache = { k, v: G.computeFrame(layoutsOf(wall.scr), dimsOf(wall.scr)) || { x: 0, y: 0, w: 160, h: 90 } };
+  const mode = wall.fr?.mode === "fill" ? "fill" : "exact";
+  const k = mode + JSON.stringify(wall.scr || {});
+  if (frCache.k !== k) frCache = { k, v: G.computeFrame(layoutsOf(wall.scr), dimsOf(wall.scr), { mode }) || { x: 0, y: 0, w: 160, h: 90, mode } };
   return frCache.v;
 }
 let irCache = { k: "", v: null };
@@ -357,7 +359,7 @@ export function startScreen(room, opts = {}) {
       return;
     }
     if (room.wall.ph !== "align" || !L()) return;
-    root.setPointerCapture?.(e.pointerId);
+    try { root.setPointerCapture?.(e.pointerId); } catch (er) {}
     pts.set(e.pointerId, [e.clientX, e.clientY]);
     local = { ...L() };
   });
@@ -587,7 +589,7 @@ export function openController(room, { joinUrl, onClose, self = null, transport 
     const end = () => {
       if (!drag) return;
       const { id, e } = drag; drag = null;
-      room.setWall({ ["scr." + id]: { ...room.wall.scr[id], x: e.x, y: e.y, cal: null }, fr: undefined });
+      room.setWall({ ["scr." + id]: { ...room.wall.scr[id], x: e.x, y: e.y, cal: null } });
       draw();
     };
     svg.addEventListener("pointerup", end); svg.addEventListener("pointercancel", end);
@@ -599,7 +601,7 @@ export function openController(room, { joinUrl, onClose, self = null, transport 
       const th = G.norm((e.th || 0) + (+b.dataset.rot) * Math.PI / 2);
       const n = { ...e, th, x: 0, y: 0 };
       const [ox, oy] = G.toWall(n, e.w / 2, e.h / 2);
-      room.setWall({ ["scr." + sel]: { ...n, x: cx - ox, y: cy - oy, cal: null }, fr: undefined });
+      room.setWall({ ["scr." + sel]: { ...n, x: cx - ox, y: cy - oy, cal: null } });
     };
     body.appendChild(foot("connect", () => go("calib")));
     draw();
@@ -704,8 +706,6 @@ export function openController(room, { joinUrl, onClose, self = null, transport 
       const all = layoutsOf(room.wall.scr), dims = dimsOf(room.wall.scr);
       for (const id in result.L) { all[id] = result.L[id]; patch["scr." + id] = { ...room.wall.scr[id], ...result.L[id], cal: "cam" }; }
       // טלפונים שלא זוהו נשארים, אבל מוזזים יחד עם הקיר
-      const fr = G.computeFrame(Object.fromEntries(Object.keys(result.L).map(id => [id, result.L[id]])), Object.fromEntries(Object.keys(result.L).map(id => [id, dims[id]])), { mode: room.wall.fr?.mode || "exact" });
-      if (fr) patch.fr = fr;
       room.setWall(patch);
       msg.innerHTML = `<span class="wc-good">נשמר ✓</span> בדקו בשלב הבא את המסגרת.`;
       bSave.style.display = "none";
@@ -809,7 +809,7 @@ export function openController(room, { joinUrl, onClose, self = null, transport 
       <div class="wc-tools"><button class="wc-btn sm alt" data-r="-1">↺ סיבוב התמונה</button><button class="wc-btn sm alt" data-r="1">↻</button><button class="wc-btn sm alt" data-r="2">הפוך (180°)</button><span class="sz wc-note" style="margin:0"></span></div>`;
     const svg = body.querySelector("svg");
     const mode = () => room.wall.fr?.mode || "exact";
-    const recompute = m => { const fr = G.computeFrame(layoutsOf(room.wall.scr), dimsOf(room.wall.scr), { mode: m }); if (fr) room.setWall({ fr }); };
+    const recompute = m => room.setWall({ fr: { mode: m } });
     const draw = () => {
       body.querySelectorAll("[data-f]").forEach(b => b.classList.toggle("on", b.dataset.f === mode()));
       const b = wallBox(room.wall), fr = frameOf(room.wall), m = Math.max(20, Math.max(b.w, b.h) * 0.12);
@@ -828,10 +828,8 @@ export function openController(room, { joinUrl, onClose, self = null, transport 
       const out = G.normalizeOrigin(Ls, dims);
       const patch = {};
       for (const id in out) patch["scr." + id] = { ...room.wall.scr[id], ...out[id] };
-      const fr = G.computeFrame(out, dims, { mode: mode() }); if (fr) patch.fr = fr;
       room.setWall(patch);
     };
-    if (!room.wall.fr) recompute("exact");
     body.appendChild(foot("calib", () => go("play"), "הפעלה ▶"));
     draw();
     return { update: draw };
