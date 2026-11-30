@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1724">
+  <title>מסך גדול</title>
+  <meta name="description" content="מסך גדול אחד מכמה טלפונים: מחברים בברקוד, מסדרים, מכיילים, וכולם מציגים יחד תמונה אחת מסונכרנת.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='14' width='26' height='36' rx='4' fill='%233fa9f5'/%3E%3Crect x='34' y='14' width='26' height='36' rx='4' fill='%23ff4d6d'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #0f1724; --bg2: #1a2a44; --card: #1b2638; --text: #f2f5fa; --muted: #9aa8bd;
+      --accent: #3fa9f5; --good: #35d07f; --warn: #ffb020; --line: #ffffff1a;
+      --font: system-ui, -apple-system, "Segoe UI", "Rubik", Arial, sans-serif;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body { background: var(--bg); color: var(--text); font-family: var(--font); line-height: 1.5; -webkit-text-size-adjust: 100%; }
+    body.wallscreen { overflow: hidden; }
+    .hidden { display: none !important; }
+    main { max-width: 860px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px 40px; }
+    header { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; }
+    header h1 { margin: 0; font-size: 24px; flex: 1; }
+    header .sub { color: var(--muted); font-size: 14px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: var(--accent); color: #fff; border: 0; border-radius: 999px; padding: 10px 18px; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; text-decoration: none; }
+    .btn.alt { background: #ffffff1f; color: var(--text); }
+    .btn.sm { padding: 6px 12px; font-size: 13.5px; font-weight: 600; }
+    .btn:disabled { opacity: .45; cursor: default; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .card { background: var(--card); border-radius: 16px; padding: 16px; margin: 12px 0; }
+    .card h2 { margin: 0 0 8px; font-size: 18px; }
+    .muted { color: var(--muted); font-size: 14px; }
+    .pv { position: relative; background: #000; border-radius: 14px; overflow: hidden; aspect-ratio: var(--ar, 16/9); max-height: 52vh; margin: 0 auto; }
+    .pv .tag { position: absolute; top: 8px; right: 8px; background: #000a; color: #fff; border-radius: 999px; padding: 3px 10px; font-size: 12.5px; z-index: 2; }
+    .transport { justify-content: center; margin-top: 12px; }
+    .stat { display: inline-flex; align-items: center; gap: 6px; background: #ffffff12; border-radius: 999px; padding: 4px 12px; font-size: 14px; }
+    .stat i { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); display: inline-block; }
+    .stat.on i { background: var(--good); }
+    .src { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+    .src button { background: #ffffff0d; border: 2px solid transparent; border-radius: 14px; padding: 12px; text-align: right; color: inherit; font: inherit; cursor: pointer; }
+    .src button b { display: block; font-size: 15.5px; }
+    .src button span { color: var(--muted); font-size: 13px; }
+    .src button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+    .url { display: flex; gap: 8px; margin-top: 10px; }
+    .url input { flex: 1; min-width: 0; background: #0006; border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 9px 12px; font: inherit; direction: ltr; text-align: left; }
+    .center { min-height: 80vh; display: grid; place-items: center; text-align: center; padding: 20px; }
+    .center .big { font-size: 56px; }
+    .err { color: var(--warn); font-weight: 700; }
+    .toast { position: fixed; bottom: max(18px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); background: #000d; color: #fff; border-radius: 999px; padding: 9px 18px; font-weight: 600; z-index: 90; pointer-events: none; opacity: 0; transition: opacity .25s; }
+    .toast.on { opacity: 1; }
+    @media (max-width: 560px) { header h1 { font-size: 20px; } .pv { max-height: 40vh; } }
+  </style>
+</head>
+<body>
+  <!-- המכשיר השולט ("המסך הגדול" עצמו נבנה מהטלפונים) -->
+  <main id="host" class="hidden">
+    <header>
+      <h1>📱📱 מסך גדול</h1>
+      <span class="stat" id="stat"><i></i><span>0 טלפונים</span></span>
+    </header>
+    <div class="card">
+      <div class="pv" id="pv"><span class="tag">תצוגה מקדימה - כך זה ייראה על כל הטלפונים יחד</span></div>
+      <div class="row transport">
+        <button class="btn alt" data-t="back">↺ 10</button>
+        <button class="btn" data-t="toggle" id="playBtn">▶ ניגון</button>
+        <button class="btn alt" data-t="fwd">10 ↻</button>
+        <button class="btn alt" data-t="start">⏮ מההתחלה</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>מה מציגים?</h2>
+      <div id="srcBox"></div>
+    </div>
+    <div class="card row" style="justify-content:space-between">
+      <div><b>ארגון המסך</b><div class="muted">חיבור טלפונים בברקוד, סידור, כיול ובחירת מסגרת</div></div>
+      <div class="row">
+        <button class="btn" id="setupBtn">⚙ ארגון המסך</button>
+        <button class="btn alt" id="newBtn">מסך חדש</button>
+      </div>
+    </div>
+  </main>
+
+  <div id="msg" class="center hidden"><div><div class="big">📱</div><h2 id="msgT">מתחבר...</h2><p class="muted" id="msgS"></p><p id="msgA"></p></div></div>
+  <div class="toast" id="toast"></div>
+
+  <script type="module">
+    // =====================================================================
+    //  big-screen: מסך גדול אחד מכמה טלפונים.
+    //    (בלי #)        המכשיר השולט: יוצר מסך, ופותח מיד את ארגון המסך (ברקוד -> סידור -> כיול -> מסגרת -> הפעלה)
+    //    #host=<חדר>   המכשיר השולט חוזר למסך קיים (אחרי רענון)
+    //    #s=<חדר>      הטלפון הזה הוא חלק מהמסך הגדול
+    //  החדר נשמר ב-Firestore של המאגר (אותו מנגנון של המסך הענק בקופה ראשית: kr_rooms),
+    //  והשעון המשותף, הסידור והכיול משותפים איתו (../kupa-rashit/clock.js, room.js, wall.js, wallgeo.js).
+    // =====================================================================
+    import { clock } from "../kupa-rashit/clock.js?v=20261129a";
+    import { Room } from "../kupa-rashit/room.js?v=20261129a";
+    import { startScreen, openController } from "../kupa-rashit/wall.js?v=20261130a";
+    import { SyncPlayer, srcKey } from "./sync.js?v=20261130a";
+
+    clock.start();
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const store = {
+      get(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } },
+      set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+    };
+    const SOURCES = [
+      { id: "demo", src: { kind: "demo" }, t: "🎯 תמונת בדיקה חיה", s: "רשת, קווים, כדור ושעון - הכי טוב לבדוק שהכל ישר ומסונכרן" },
+      { id: "bbb", src: { kind: "video", url: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8", name: "Big Buck Bunny" }, t: "🐰 Big Buck Bunny", s: "סרט קצר לדוגמה (10 דקות, עם קול)" },
+      { id: "bipbop", src: { kind: "video", url: "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8", name: "BipBop" }, t: "🎞 וידאו בדיקה", s: "וידאו בדיקה עם מונה פריימים" }
+    ];
+
+    let toastT;
+    const toast = t => { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), 2400); };
+    const showMsg = (t, s = "", actionHtml = "") => { $("msg").classList.remove("hidden"); $("msgT").textContent = t; $("msgS").textContent = s; $("msgA").innerHTML = actionHtml; };
+    const hideMsg = () => $("msg").classList.add("hidden");
+
+    const hash = new URLSearchParams(location.hash.slice(1));
+    const SCREEN_RID = hash.get("s"), HOST_RID = hash.get("host");
+    const base = location.origin + location.pathname;
+    const joinUrl = rid => base + "#s=" + rid;
+    addEventListener("hashchange", () => location.reload());
+    addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
+
+    // ===================== טלפון שהוא חלק מהמסך =====================
+    async function runScreen(rid) {
+      showMsg("מתחבר למסך הגדול...", "רגע אחד");
+      let room;
+      try { room = await Room.join(rid, "screen"); }
+      catch (e) {
+        console.warn(e);
+        return showMsg(e.message === "missing" ? "המסך הזה לא קיים יותר" : "אין חיבור", e.message === "missing" ? "בקשו מהמכשיר השולט ברקוד חדש" : "בדקו את החיבור לאינטרנט ונסו שוב",
+          `<button class="btn" onclick="location.reload()">ניסיון נוסף</button>`);
+      }
+      hideMsg();
+      const scr = startScreen(room);
+      scr.setIdle({ title: "מסך גדול", sub: "מחכים לתמונה..." });
+      const p = new SyncPlayer(scr.playerRoot(), room, { report: true, fit: () => room.wall.fr?.mode === "fill" ? "cover" : "contain" });
+      p.el.video.muted = true;
+      scr.setPlayer(p);
+      room.on("gone", () => { scr.destroy(); p.destroy(); showMsg("המסך הגדול הסתיים", "אפשר לסגור את הדף"); });
+      window.bsDebug = () => ({ room, player: p, clock });
+    }
+
+    // ===================== המכשיר השולט =====================
+    let room = null, preview = null, self = null, ctl = null;
+    const selfKey = rid => "bs-self-" + rid;
+
+    async function runHost(rid) {
+      showMsg(rid ? "חוזר למסך..." : "יוצר מסך גדול...", "רגע אחד");
+      try {
+        if (rid) room = await Room.join(rid, "viewer");
+        if (!room?.isHost) {
+          if (room) room.leave(true);
+          room = await Room.create({ st: { play: false, a0: 0 }, wall: { ph: "setup", src: SOURCES[0].src, fr: { mode: "exact", ar: 16 / 9 } } });
+        }
+      } catch (e) {
+        console.warn(e);
+        return showMsg("אין חיבור למסד הנתונים", "בדקו את החיבור לאינטרנט ונסו שוב", `<button class="btn" onclick="location.reload()">ניסיון נוסף</button>`);
+      }
+      history.replaceState(null, "", "#host=" + room.rid);
+      store.set("bs-last", { rid: room.rid, at: Date.now() });
+      hideMsg();
+      $("host").classList.remove("hidden");
+      window.bsDebug = () => ({ room, preview, self, clock });
+
+      startPreview();
+      renderSources($("srcBox"));
+      bindTransport();
+      room.on("members", status); room.on("state", status); room.on("wall", status);
+      status();
+      room.on("gone", () => showMsg("המסך נסגר", "", `<button class="btn" onclick="location.hash='';location.reload()">מסך חדש</button>`));
+      $("setupBtn").onclick = () => openSetup();
+      $("newBtn").onclick = () => { if (confirm("ליצור מסך חדש? הטלפונים המחוברים יצטרכו לסרוק ברקוד חדש.")) { room.end(); store.set("bs-last", null); location.hash = ""; location.reload(); } };
+      if (store.get(selfKey(room.rid))) await setSelf(true);
+      // נכנסים לאתר -> קודם כל מארגנים את המסך הגדול
+      openSetup(rid ? null : "connect");
+    }
+
+    function startPreview() {
+      if (preview) return;
+      preview = new SyncPlayer($("pv"), room, {
+        report: false,
+        fit: () => "contain",
+        onAspect: ar => {
+          $("pv").style.setProperty("--ar", ar);
+          const fr = room.wall.fr || {};
+          if (room.isHost && !(Math.abs((+fr.ar || 0) - ar) < 0.01)) room.setWall({ fr: { ...fr, ar: Math.round(ar * 1000) / 1000 } });
+        }
+      });
+    }
+
+    function target() { return room.target(clock.now()) || { abs: 0, play: false }; }
+    const transport = {
+      toggle() { const T = target(); room.control({ play: !(T.play || T.startAt), abs: T.abs }); },
+      skip(sec) { const T = target(); room.control({ play: !!(T.play || T.startAt), abs: Math.max(0, T.abs + sec * 1000) }); },
+      live() { const T = target(); room.control({ play: !!(T.play || T.startAt), abs: 0 }); },
+      liveLabel: "מההתחלה"
+    };
+    function bindTransport() {
+      document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => ({ back: () => transport.skip(-10), fwd: () => transport.skip(10), toggle: transport.toggle, start: transport.live })[b.dataset.t]());
+    }
+
+    function screens() { return [...room.members.values()].filter(m => m.role === "screen" && room.fresh(m)); }
+    function status() {
+      if (!room) return;
+      const n = screens().length, el = $("stat");
+      el.classList.toggle("on", n > 0);
+      el.querySelector("span").textContent = n === 1 ? "טלפון אחד" : `${n} טלפונים`;
+      const T = target();
+      $("playBtn").textContent = T.play || T.startAt ? "⏸ השהיה" : T.hold ? "⏳ מחכים..." : "▶ ניגון";
+    }
+
+    // בחירת תוכן (גם בדף וגם בשלב "הפעלה" של ארגון המסך)
+    function renderSources(box) {
+      box.innerHTML = `<div class="src">${SOURCES.map(o => `<button data-id="${o.id}"><b>${o.t}</b><span>${o.s}</span></button>`).join("")}</div>
+        <div class="url"><input type="url" placeholder="או קישור לווידאו: https://...mp4 / .m3u8" aria-label="קישור לווידאו"><button class="btn sm">הצגה</button></div>
+        <div class="muted" style="margin-top:6px">קישור ישיר לקובץ וידאו (mp4 / webm) או לשידור HLS (m3u8). לא יוטיוב.</div>`;
+      const mark = () => {
+        const k = srcKey(room.wall.src);
+        box.querySelectorAll("[data-id]").forEach(b => b.classList.toggle("on", srcKey(SOURCES.find(o => o.id === b.dataset.id).src) === k));
+        const inp = box.querySelector("input");
+        if (document.activeElement !== inp && room.wall.src?.kind === "video" && !SOURCES.some(o => srcKey(o.src) === k)) inp.value = room.wall.src.url;
+      };
+      box.querySelector(".src").onclick = e => { const b = e.target.closest("[data-id]"); if (b) setSource(SOURCES.find(o => o.id === b.dataset.id).src); };
+      const go = () => {
+        const u = box.querySelector("input").value.trim();
+        if (!/^https?:\/\/\S+$/i.test(u)) return toast("צריך קישור שמתחיל ב-https://");
+        setSource({ kind: "video", url: u });
+      };
+      box.querySelector(".url button").onclick = go;
+      box.querySelector("input").onkeydown = e => { if (e.key === "Enter") go(); };
+      const off = room.on("wall", () => { if (box.isConnected) mark(); else off(); });
+      mark();
+      return off;
+    }
+    function setSource(src) {
+      if (srcKey(src) === srcKey(room.wall.src)) return;
+      room.setWall({ src });
+      room.control({ play: true, abs: 0 });
+      toast("התוכן הוחלף בכל הטלפונים");
+    }
+
+    // ארגון המסך (חיבור -> סידור -> כיול -> מסגרת -> הפעלה)
+    function openSetup(step) {
+      ctl = openController(room, {
+        joinUrl: joinUrl(room.rid),
+        startStep: step || null,
+        transport,
+        self: { on: () => !!self, set: setSelf },
+        playLead: "כל הטלפונים מציגים עכשיו את התמונה, מסונכרנים לאותו פריים. אפשר להחליף כאן מה מציגים, לנגן ולעצור.",
+        playExtra: div => { div.className = "wc-card"; return renderSources(div); },
+        onClose: () => { ctl = null; }
+      });
+    }
+
+    // גם המכשיר השולט יכול להיות אחד המסכים
+    async function setSelf(on) {
+      if (on === !!self) return;
+      if (on) {
+        preview?.destroy(); preview = null;
+        const scr = startScreen(room, { onMenu: st => openSetup(st || undefined) });
+        const p = new SyncPlayer(scr.playerRoot(), room, { report: true, fit: () => room.wall.fr?.mode === "fill" ? "cover" : "contain" });
+        scr.setPlayer(p);
+        self = { scr, p };
+      } else {
+        self.p.destroy(); self.scr.destroy(); self = null;
+        room.setWall({ ["scr." + room.mid]: undefined });
+        startPreview();
+      }
+      store.set(selfKey(room.rid), on ? 1 : null);
+    }
+
+    if (SCREEN_RID) runScreen(SCREEN_RID);
+    else {
+      const last = store.get("bs-last");
+      runHost(HOST_RID || (last && Date.now() - last.at < 12 * 3600e3 ? last.rid : null));
+    }
+  </script>
+</body>
+</html>

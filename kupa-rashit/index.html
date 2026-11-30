@@ -244,7 +244,7 @@
         // יוצר המסך הענק שחזר (רענון) וגם היה אחד המסכים
         try { if (r.isHost && !WALL_RID && localStorage.getItem(selfKey(rid))) await setSelfScreen(true); } catch (e) {}
         if (WALL_RID) {
-          const { startScreen } = await import("./wall.js?v=20261129f");
+          const { startScreen } = await import("./wall.js?v=20261130a");
           wallScreen = startScreen(r);
           if (idle) wallScreen.setIdle(idle);
         }
@@ -284,7 +284,7 @@
       if (typeof step !== "string") step = null;
       try {
         const r = await ensureRoom();
-        const { openController } = await import("./wall.js?v=20261129f");
+        const { openController } = await import("./wall.js?v=20261130a");
         openController(r, {
           joinUrl: wallUrl(r.rid),
           self: { on: () => !!wallScreen, set: setSelfScreen },
@@ -297,7 +297,7 @@
     const selfKey = rid => "kr-self-screen-" + rid;
     async function setSelfScreen(on) {
       if (!room?.isHost || on === !!wallScreen) return;
-      const { startScreen } = await import("./wall.js?v=20261129f");
+      const { startScreen } = await import("./wall.js?v=20261130a");
       if (on) {
         wallScreen = startScreen(room, { onMenu: st => openWall(st) });
         if (idle) wallScreen.setIdle(idle);

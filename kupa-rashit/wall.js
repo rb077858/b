@@ -132,10 +132,12 @@ const layoutsOf = scr => Object.fromEntries(Object.entries(scr || {}).filter(([,
 let frCache = { k: "", v: null };
 // המסגרת תמיד מחושבת מהמיקומים הנוכחיים (נשמר רק הסוג: מדויק / מילוי),
 // כך שהיא מתעדכנת מיד כשמזיזים/מגדילים טלפון בכיוון במגע. כל הטלפונים מחשבים אותה זהה.
+// fr.ar (לא חובה) = יחס הרוחב-גובה של התמונה (ברירת מחדל 16:9)
+const aspectOf = wall => { const a = +wall.fr?.ar; return a > 0.2 && a < 6 ? a : 16 / 9; };
 function frameOf(wall) {
-  const mode = wall.fr?.mode === "fill" ? "fill" : "exact";
-  const k = mode + JSON.stringify(wall.scr || {});
-  if (frCache.k !== k) frCache = { k, v: G.computeFrame(layoutsOf(wall.scr), dimsOf(wall.scr), { mode }) || { x: 0, y: 0, w: 160, h: 90, mode } };
+  const mode = wall.fr?.mode === "fill" ? "fill" : "exact", aspect = aspectOf(wall);
+  const k = mode + aspect + JSON.stringify(wall.scr || {});
+  if (frCache.k !== k) frCache = { k, v: G.computeFrame(layoutsOf(wall.scr), dimsOf(wall.scr), { mode, aspect }) || { x: 0, y: 0, w: 160, h: 160 / aspect, mode } };
   return frCache.v;
 }
 let irCache = { k: "", v: null };
@@ -397,7 +399,7 @@ export function startScreen(room, opts = {}) {
 //  המכשיר השולט
 // =====================================================================
 let openCtl = null;
-export function openController(room, { joinUrl, onClose, self = null, transport = null, startStep = null } = {}) {
+export function openController(room, { joinUrl, onClose, self = null, transport = null, startStep = null, playLead = null, playExtra = null } = {}) {
   injectCss();
   if (openCtl) { if (startStep) openCtl.go(startStep); return openCtl; }
   // self: { on(): bool, set(on) } - האם גם המכשיר הזה (השולט) הוא אחד המסכים
@@ -460,6 +462,7 @@ export function openController(room, { joinUrl, onClose, self = null, transport 
     step = s;
     renderSteps();
     body.innerHTML = "";
+    view = null;            // השלב הקודם כבר לא על המסך - שלא יתעדכן בזמן שהחדש נבנה
     view = ({ connect: vConnect, arrange: vArrange, calib: vCalib, frame: vFrame, play: vPlay })[s]();
     root.querySelector(".wc-body").scrollTop = 0;
   }
@@ -802,15 +805,17 @@ export function openController(room, { joinUrl, onClose, self = null, transport 
       <h3>איפה תהיה התמונה?</h3>
       <p class="lead">המלבן הלבן הוא התמונה. היא לא נמתחת לעולם: אם טלפון אחד רחב יותר, החלק העודף שלו פשוט שחור. על הטלפונים רואים עכשיו את הרשת עם המסגרת.</p>
       <div class="wc-opts">
-        <button class="wc-opt" data-f="exact"><b>מלבן מדויק 16:9</b><span>כל התמונה נראית, בלי חיתוך ובלי מתיחה. שטח מסך שמחוץ למלבן - שחור.</span></button>
+        <button class="wc-opt" data-f="exact"><b>מלבן מדויק <bdi class="ar" dir="ltr"></bdi></b><span>כל התמונה נראית, בלי חיתוך ובלי מתיחה. שטח מסך שמחוץ למלבן - שחור.</span></button>
         <button class="wc-opt" data-f="fill"><b>מילוי כל השטח</b><span>התמונה ממלאת את השטח המשותף הגדול ביותר, ושוליים שלה נחתכים (בלי מתיחה).</span></button>
       </div>
       <div class="wc-ed" style="margin-top:12px;height:min(46vh,420px)"><svg xmlns="http://www.w3.org/2000/svg"></svg></div>
       <div class="wc-tools"><button class="wc-btn sm alt" data-r="-1">↺ סיבוב התמונה</button><button class="wc-btn sm alt" data-r="1">↻</button><button class="wc-btn sm alt" data-r="2">הפוך (180°)</button><span class="sz wc-note" style="margin:0"></span></div>`;
     const svg = body.querySelector("svg");
     const mode = () => room.wall.fr?.mode || "exact";
-    const recompute = m => room.setWall({ fr: { mode: m } });
+    const recompute = m => room.setWall({ fr: { ...(room.wall.fr || {}), mode: m } });
+    const arTxt = () => { const a = aspectOf(room.wall); for (const [t, v] of [["16:9", 16 / 9], ["4:3", 4 / 3], ["21:9", 21 / 9], ["1:1", 1], ["9:16", 9 / 16], ["3:4", 3 / 4]]) if (Math.abs(a - v) < 0.02) return t; return a.toFixed(2) + ":1"; };
     const draw = () => {
+      body.querySelector(".ar").textContent = arTxt();
       body.querySelectorAll("[data-f]").forEach(b => b.classList.toggle("on", b.dataset.f === mode()));
       const b = wallBox(room.wall), fr = frameOf(room.wall), m = Math.max(20, Math.max(b.w, b.h) * 0.12);
       svg.setAttribute("viewBox", `${b.x - m} ${b.y - m} ${b.w + 2 * m} ${b.h + 2 * m}`);
@@ -840,9 +845,10 @@ export function openController(room, { joinUrl, onClose, self = null, transport 
     setPh("play");
     body.innerHTML = `
       <h3>המסך הענק פועל ▶</h3>
-      <p class="lead">כל הטלפונים מציגים עכשיו את השידור, מסונכרנים לאותו פריים. ניגון, השהיה ודילוג - מהנגן במכשיר הזה (סגרו את החלון הזה). אם השידור עוד לא התחיל, יוצג עליהם מסך המתנה.</p>
+      <p class="lead">${playLead || "כל הטלפונים מציגים עכשיו את השידור, מסונכרנים לאותו פריים. ניגון, השהיה ודילוג - מהנגן במכשיר הזה (סגרו את החלון הזה). אם השידור עוד לא התחיל, יוצג עליהם מסך המתנה."}</p>
+      <div class="xtra"></div>
       <div class="wc-card"><div class="wc-row" style="justify-content:space-between"><b>מצב הטלפונים</b><span class="wc-note" style="margin:0">סטייה = כמה הטלפון לפני/אחרי (באלפיות שנייה)</span></div><div class="wc-list" style="margin-top:10px"></div></div>
-      ${transport ? `<div class="wc-card wc-row" style="justify-content:center"><button class="wc-btn alt" data-t="back">↺ 10</button><button class="wc-btn" data-t="toggle">⏯ ניגון / השהיה</button><button class="wc-btn alt" data-t="fwd">10 ↻</button><button class="wc-btn alt" data-t="live">● לשידור החי</button></div>` : ""}
+      ${transport ? `<div class="wc-card wc-row" style="justify-content:center"><button class="wc-btn alt" data-t="back">↺ 10</button><button class="wc-btn" data-t="toggle">⏯ ניגון / השהיה</button><button class="wc-btn alt" data-t="fwd">10 ↻</button>${transport.live ? `<button class="wc-btn alt" data-t="live">● ${transport.liveLabel || "לשידור החי"}</button>` : ""}</div>` : ""}
       <div class="wc-row"><button class="wc-btn alt" data-test>⏱ בדיקת סנכרון</button><button class="wc-btn alt" data-stop>עצירת המסך הענק</button></div>`;
     const list = body.querySelector(".wc-list");
     const upd = () => {
@@ -865,6 +871,7 @@ export function openController(room, { joinUrl, onClose, self = null, transport 
       if (e.target.closest("[data-snd]")) room.setWall({ ["scr." + id]: { ...e0, snd: !e0.snd } });
       const f = e.target.closest("[data-fine]"); if (f) room.setWall({ ["scr." + id]: { ...e0, fine: (e0.fine || 0) + +f.dataset.fine } });
     };
+    if (playExtra) { const off = playExtra(body.querySelector(".xtra")); if (typeof off === "function") offs.push(off); }
     body.querySelector("[data-test]").onclick = () => go("calib");
     body.querySelectorAll("[data-t]").forEach(b => b.onclick = () => ({ back: () => transport.skip(-10), fwd: () => transport.skip(10), toggle: () => transport.toggle(), live: () => transport.live() })[b.dataset.t]());
     body.querySelector("[data-stop]").onclick = () => go("connect");
