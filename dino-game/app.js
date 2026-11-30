@@ -50,12 +50,12 @@ const SLOTS = [
     id: 'star', name: 'כוכבים', desc: 'במצב לילה', align: 'center',
     cells: range(3, i => ({ c: [1276, 2 + 18 * i, 18, 18] })),
   },
-  {
-    id: 'extra', name: 'משבצת נוספת', desc: 'המשבצת שליד כפתור ההתחלה', align: 'bottom',
-    cells: [{ c: [76, 2, 88, 94] }],
-  },
 ];
 const SLOT = Object.fromEntries(SLOTS.map(s => [s.id, s]));
+
+// The cell next to the restart button always carries the site logo (not editable)
+const LOGO_CELL = [76, 2, 88, 94];
+let logoImg = null;
 
 /* ================================================================
    Built-in collection: original pixel-art icons + emoji
@@ -385,6 +385,8 @@ function drawIconInBox(ctx, icon, box, slot, frame) {
 function renderSheet() {
   sctx.clearRect(0, 0, SHEET_W, SHEET_H);
   if (state.template) sctx.drawImage(state.template, 0, 0);
+  sctx.clearRect(LOGO_CELL[0], 0, LOGO_CELL[2], 102);
+  if (logoImg) sctx.drawImage(logoImg, LOGO_CELL[0], LOGO_CELL[1], LOGO_CELL[2], LOGO_CELL[3]);
   for (const slot of SLOTS) {
     const st = state.slots[slot.id];
     if (st.mode === 'template') continue;
@@ -393,7 +395,7 @@ function renderSheet() {
     slot.cells.forEach((cell, i) => {
       const [x, y, w, h] = cell.c;
       sctx.clearRect(x, y, w, h);
-      if (slot.id === 'trex' || slot.id === 'crash' || slot.id === 'extra') sctx.clearRect(x, 0, w, 102);
+      if (slot.id === 'trex' || slot.id === 'crash') sctx.clearRect(x, 0, w, 102);
       if (icon) drawIconInBox(sctx, icon, cell.fit || cell.c, slot, i);
     });
   }
@@ -612,6 +614,7 @@ async function setTemplate(src, name) {
     : `⚠️ התבנית ${name} בגודל ${w}×${h}, אבל הגיליון של כרום הוא ${SHEET_W}×${SHEET_H}. ייתכן שהמיקומים לא יתאימו.`;
   scheduleRender();
 }
+loadImage('logo.svg').then(img => { logoImg = img; scheduleRender(); }).catch(() => {});
 loadImage('template.png').then(img => setTemplate(img, 'template.png')).catch(() => {
   tplInfo.textContent = '⚠️ לא נמצאה תמונת התבנית template.png. אפשר להעלות תבנית ידנית.';
 });
@@ -639,7 +642,7 @@ document.getElementById('randAll').addEventListener('click', () => {
   for (const s of SLOTS) {
     const st = state.slots[s.id];
     if (s.link && (s.id === 'duck' || s.id === 'crash')) { st.mode = 'link'; renderPanel(s.id); continue; }
-    if (s.id === 'moon' || s.id === 'star' || s.id === 'extra') continue;
+    if (s.id === 'moon' || s.id === 'star') continue;
     st.mode = 'dicebear';
     st.dice = { style, seed: randWord() };
     renderPanel(s.id);
