@@ -448,6 +448,146 @@ service cloud.firestore {
       }
     }
 
+    // =================================================================
+    //  הגרלות (hagrala) - בלי הרשמה. כל מכשיר מתחבר אנונימית.
+    //  hg_raffles/<id>      הגדרות ציבוריות (get בלבד, אי אפשר לרשום את כולן)
+    //  hg_keys/<id>         מפתח הניהול. אף אחד לא קורא - רק החוקים משווים אליו
+    //  hg_raffles/<id>/mg/<uid>   מכשיר שפתח את קישור הניהול (עם המפתח הנכון)
+    //  hg_raffles/<id>/e/<uid>    משתתף (אחד לכל מכשיר). רק המנהל רואה את כולם
+    //  hg_raffles/<id>/u/<ערך>    חסימת כפילויות לפי שדה ייחודי (טלפון/מייל)
+    // =================================================================
+    function hgR(rid) {
+      return get(/databases/$(database)/documents/hg_raffles/$(rid)).data;
+    }
+    function hgKey(rid) {
+      return get(/databases/$(database)/documents/hg_keys/$(rid)).data.key;
+    }
+    function hgMgrPath(rid) {
+      return /databases/$(database)/documents/hg_raffles/$(rid)/mg/$(request.auth.uid);
+    }
+    function hgMgr(rid) {
+      return signedIn() && exists(hgMgrPath(rid)) && get(hgMgrPath(rid)).data.key == hgKey(rid);
+    }
+    function hgStr(v, min, max) {
+      return v is string && v.size() >= min && v.size() <= max;
+    }
+    function hgValid(d) {
+      return d.keys().hasOnly(['v', 't', 'd', 'mode', 'k', 'pz', 'tot', 'cap', 'fl', 'fk', 'uq', 'end', 'st',
+                               'n', 'w', 'wl', 'dt', 'th', 'pub', 'terms', 'img', 'owner', 'c', 'cnt'])
+        && d.keys().hasAll(['t', 'mode', 'k', 'pz', 'tot', 'cap', 'fl', 'fk', 'uq', 'st', 'n', 'w', 'owner', 'c'])
+        && hgStr(d.t, 1, 80)
+        && hgStr(d.get('d', ''), 0, 1000)
+        && d.mode in ['first', 'draw', 'nth']
+        && d.k is int && d.k >= 1 && d.k <= 10000
+        && d.pz is list && d.pz.size() >= 1 && d.pz.size() <= 10
+        && d.tot is int && d.tot >= 1 && d.tot <= 1000
+        && d.cap is int && d.cap >= 0 && d.cap <= 1000000
+        && d.fl is list && d.fl.size() <= 10
+        && d.fk is list && d.fk.size() <= 10
+        && d.uq is string && (d.uq == '' || d.uq in d.fk)
+        && (d.get('end', null) == null || d.end is timestamp)
+        && d.st in ['open', 'closed', 'drawn']
+        && d.n is int
+        && d.w is list && d.w.size() <= 1000
+        && (!('wl' in d) || (d.wl is list && d.wl.size() <= 1000))
+        && (d.get('dt', null) == null || d.dt is timestamp)
+        && (!('th' in d) || d.th is map)
+        && (!('pub' in d) || d.pub is bool)
+        && (!('cnt' in d) || d.cnt is bool)
+        && hgStr(d.get('terms', ''), 0, 2000)
+        && hgStr(d.get('img', ''), 0, 600)
+        && d.owner is string;
+    }
+    // אפשר להצטרף: פתוח, לא עבר הזמן, ולא הגיע לתקרה
+    function hgOpen(r) {
+      return r.st == 'open'
+        && (r.cap == 0 || r.n < r.cap)
+        && (r.get('end', null) == null || request.time < r.end);
+    }
+
+    match /hg_keys/{rid} {
+      allow read, update: if false;
+      // נוצר באותו batch עם ההגרלה, ע"י מי שיצר אותה
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['key'])
+        && hgStr(request.resource.data.key, 24, 80)
+        && !exists(/databases/$(database)/documents/hg_raffles/$(rid))
+        && existsAfter(/databases/$(database)/documents/hg_raffles/$(rid))
+        && getAfter(/databases/$(database)/documents/hg_raffles/$(rid)).data.owner == request.auth.uid;
+      allow delete: if hgMgr(rid);
+    }
+
+    match /hg_raffles/{rid} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if signedIn()
+        && rid.matches('^[A-Za-z0-9]{8,32}$')
+        && hgValid(request.resource.data)
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.c == request.time
+        && request.resource.data.n == 0
+        && request.resource.data.st == 'open'
+        && request.resource.data.w.size() == 0
+        && existsAfter(/databases/$(database)/documents/hg_keys/$(rid));
+      allow update: if
+        // המנהל: עורך הכל חוץ מהמונה, היוצר ותאריך היצירה
+        (hgMgr(rid)
+          && hgValid(request.resource.data)
+          && request.resource.data.n == resource.data.n
+          && request.resource.data.owner == resource.data.owner
+          && request.resource.data.c == resource.data.c)
+        // משתתף שנרשם עכשיו: מעלה את המונה באחד, יחד עם יצירת הרשומה שלו (באותה טרנזקציה)
+        || (signedIn()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n'])
+          && request.resource.data.n == resource.data.n + 1
+          && !exists(/databases/$(database)/documents/hg_raffles/$(rid)/e/$(request.auth.uid))
+          && getAfter(/databases/$(database)/documents/hg_raffles/$(rid)/e/$(request.auth.uid)).data.no == request.resource.data.n);
+      allow delete: if hgMgr(rid);
+
+      match /mg/{uid} {
+        allow get: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['key', 'at'])
+          && request.resource.data.key is string
+          // getAfter: גם ביצירה, באותו batch עם המפתח
+          && request.resource.data.key == getAfter(/databases/$(database)/documents/hg_keys/$(rid)).data.key;
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+
+      match /e/{uid} {
+        allow get: if signedIn() && (request.auth.uid == uid || hgMgr(rid));
+        allow list: if hgMgr(rid);
+        allow create: if signedIn() && request.auth.uid == uid
+          && hgOpen(hgR(rid))
+          && request.resource.data.keys().hasOnly(['no', 'at', 'f', 'code', 'uk'])
+          && request.resource.data.at == request.time
+          && request.resource.data.no == hgR(rid).n + 1
+          && getAfter(/databases/$(database)/documents/hg_raffles/$(rid)).data.n == request.resource.data.no
+          && request.resource.data.f is map
+          && request.resource.data.f.keys().hasOnly(hgR(rid).fk)
+          && hgStr(request.resource.data.code, 6, 6)
+          && (hgR(rid).uq == ''
+              || (request.resource.data.uk is string
+                  && request.resource.data.uk == request.resource.data.f[hgR(rid).uq]
+                  && getAfter(/databases/$(database)/documents/hg_raffles/$(rid)/u/$(request.resource.data.uk)).data.uid == request.auth.uid));
+        // המנהל יכול לפסול / להחזיר משתתף
+        allow update: if hgMgr(rid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x']);
+        allow delete: if hgMgr(rid);
+      }
+
+      // מסמך לכל ערך ייחודי. יצירה בלבד - אם כבר קיים, הכתיבה נחשבת עדכון ונכשלת
+      match /u/{val} {
+        allow read, update: if false;
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['uid'])
+          && request.resource.data.uid == request.auth.uid
+          && val.size() >= 1 && val.size() <= 200
+          && getAfter(/databases/$(database)/documents/hg_raffles/$(rid)/e/$(request.auth.uid)).data.uk == val;
+        allow delete: if hgMgr(rid);
+      }
+    }
+
     // כל השאר - אדמין בלבד
     match /{document=**} {
       allow read, write: if isAdmin();

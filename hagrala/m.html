@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ניהול הגרלה</title>
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#7b2ff7">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎛️</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&family=Secular+One&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=20261130a">
+</head>
+<body>
+  <div class="wrap" style="max-width:960px">
+    <header class="top">
+      <a class="logo" href="./"><b>🎁</b>הגרלה</a>
+      <span class="hint">דף ניהול 🎛️</span>
+    </header>
+    <div id="app"><div class="spinner"></div></div>
+  </div>
+  <div class="modal hidden" id="modal"><div class="card">
+    <div class="row spread mb"><h2>עריכת ההגרלה</h2><button class="x" id="ed-close" aria-label="סגירה">✕</button></div>
+    <div id="editor"></div>
+    <p class="err-t" id="ed-err"></p>
+    <div class="row mt"><button class="btn primary" id="ed-save">שמירה</button><button class="btn ghost" id="ed-cancel">ביטול</button></div>
+  </div></div>
+
+  <script type="module">
+    import { $, $$, esc, bgBlobs, applyTheme, ensureAuth, db, fs, randInt, toast, copy, confetti, spinReel, qrSvg,
+             rememberRaffle, forgetRaffle, joinUrl, manageUrl, MODES, flatPrizes, prizeOf, prizesLeft, statusOf, isEnded,
+             fmtLeft, fmtTime, entryLabel } from "./common.js";
+    import { mountEditor, fromDoc, toDoc, problems, heroHtml } from "./editor.js";
+
+    bgBlobs();
+    const qs = new URLSearchParams(location.search);
+    const id = qs.get("i") || "", key = decodeURIComponent(location.hash.slice(1));
+    let isNew = qs.get("new") === "1";
+    const app = $("#app");
+    let r = null, entries = [], search = "", drawing = false, uid = null;
+    const rref = fs.doc(db, "hg_raffles", id);
+
+    const fail = (t, s = "") => app.innerHTML = `<div class="card center"><div style="font-size:64px">🔐</div><h2>${t}</h2><p class="sub">${s}</p><a class="btn primary" href="./">לדף הבית</a></div>`;
+
+    if (!/^[A-Za-z0-9]{8,32}$/.test(id) || key.length < 24) fail("קישור ניהול לא תקין", "צריך את הקישור המלא, כולל מה שאחרי הסימן #.");
+    else start();
+
+    async function start() {
+      try {
+        uid = (await ensureAuth()).uid;
+        // מוכיחים שיש לנו את המפתח. החוקים בודקים אותו מול hg_keys
+        await fs.setDoc(fs.doc(db, "hg_raffles", id, "mg", uid), { key, at: fs.serverTimestamp() });
+      } catch (e) {
+        console.warn(e);
+        const s = await fs.getDoc(rref).catch(() => null);
+        return s?.exists() ? fail("המפתח בקישור לא נכון", "בדקו שהעתקתם את כל קישור הניהול.") : fail("ההגרלה לא נמצאה", "אולי היא נמחקה.");
+      }
+      if (isNew) history.replaceState(null, "", manageUrl(id, key));
+      fs.onSnapshot(rref, s => {
+        if (!s.exists()) return fail("ההגרלה נמחקה");
+        const prev = r;
+        r = s.data();
+        // הצטרפות חדשה משנה רק את המונה - מעדכנים רק את המספרים, בלי לצייר הכל מחדש
+        const sig = x => JSON.stringify({ ...x, n: 0 });
+        if (prev && sig(prev) === sig(r) && $("#stats")) return renderStats();
+        applyTheme(r.th?.c);
+        document.title = `ניהול · ${r.t}`;
+        rememberRaffle(id, key, r.t);
+        render();
+      });
+      fs.onSnapshot(fs.query(fs.collection(db, "hg_raffles", id, "e"), fs.orderBy("no")), s => {
+        entries = s.docs.map(d => ({ uid: d.id, ...d.data() }));
+        renderEntries();
+        renderStats();
+      }, e => console.warn(e));
+    }
+
+    // ------------------------------------------------------------------
+    function render() {
+      if (drawing) return;
+      const st = statusOf(r), m = MODES[r.mode];
+      const jl = joinUrl(id);
+      app.innerHTML = `
+        ${isNew ? `<div class="card mb" style="border-color:var(--c)">
+          <h2>🎉 ההגרלה מוכנה!</h2>
+          <p class="sub">זה דף הניהול שלכם. <b>שמרו את הקישור שלו</b> - אין הרשמה, אז זו הדרך היחידה לחזור לכאן ממכשיר אחר.</p>
+          <div class="row"><button class="btn primary" id="copy-m">📋 העתקת קישור הניהול</button>
+          <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("קישור הניהול להגרלה שלי (לא לשתף!): " + manageUrl(id, key))}">💬 לשלוח לעצמי בווטסאפ</a></div></div>` : ""}
+
+        <div class="card" style="padding:0;overflow:hidden">
+          ${heroHtml(r, { status: st })}
+          <div style="padding:0 22px 22px">
+            <div class="stats" id="stats"></div>
+            <div class="row mt" style="justify-content:center">
+              ${r.st !== "drawn" ? `<button class="btn" id="toggle">${r.st === "open" ? "⏸ לסגור הרשמה" : "▶️ לפתוח הרשמה"}</button>` : ""}
+              <button class="btn" id="edit">✏️ עריכה</button>
+              <a class="btn" href="${jl}" target="_blank" rel="noopener">👀 לראות כמשתתף</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>📣 שולחים למשתתפים</h2>
+          <p class="sub">כל מי שיש לו את הקישור יכול להיכנס. אפשר גם להקרין את הברקוד על מסך.</p>
+          <div class="share">
+            <div class="qr" id="qr"></div>
+            <div>
+              <div class="linkbox"><input class="in" readonly value="${esc(jl)}" onclick="this.select()"><button class="btn primary" id="copy-j">העתקה</button></div>
+              <div class="row">
+                <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${r.th?.e || "🎁"} ${r.t}\n${m.s}\nנכנסים כאן: ${jl}`)}">💬 ווטסאפ</a>
+                ${navigator.share ? '<button class="btn" id="share">📤 שיתוף</button>' : ""}
+                <button class="btn" id="big-qr">📺 ברקוד במסך מלא</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        ${r.mode === "draw" ? drawCard() : ""}
+
+        <div class="card" id="entries-card">
+          <div class="row spread"><h2>👥 המשתתפים</h2>
+            <div class="row"><input class="in" id="search" placeholder="חיפוש..." style="width:180px;padding:9px 13px" value="${esc(search)}">
+            <button class="btn sm" id="csv">⬇️ אקסל (CSV)</button></div></div>
+          <p class="sub">מתעדכן בזמן אמת. לחיצה על 🚫 פוסלת משתתף (לא ישתתף בהגרלה).</p>
+          <div class="table-wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+        </div>
+
+        <div class="card">
+          <h2>🔑 קישור הניהול</h2>
+          <p class="sub">כל מי שיש לו את הקישור הזה יכול לנהל את ההגרלה. לא לשתף!</p>
+          <div class="row"><button class="btn" id="copy-m2">📋 העתקה</button><button class="btn danger" id="del">🗑 מחיקת ההגרלה</button></div>
+        </div>`;
+
+      qrSvg(jl).then(svg => { const q = $("#qr"); if (q) q.innerHTML = svg; }).catch(() => {});
+      $("#copy-j").onclick = () => copy(jl, "הקישור למשתתפים הועתק ✓");
+      for (const b of ["#copy-m", "#copy-m2"]) if ($(b)) $(b).onclick = () => { copy(manageUrl(id, key), "קישור הניהול הועתק - שמרו אותו 🔑"); };
+      if ($("#share")) $("#share").onclick = () => navigator.share({ title: r.t, text: `${r.th?.e || "🎁"} ${r.t}`, url: jl }).catch(() => {});
+      $("#big-qr").onclick = bigQr;
+      if ($("#toggle")) $("#toggle").onclick = () => fs.updateDoc(rref, { st: r.st === "open" ? "closed" : "open" }).catch(err);
+      $("#edit").onclick = openEditor;
+      $("#del").onclick = del;
+      $("#csv").onclick = csv;
+      $("#search").oninput = e => { search = e.target.value; renderEntries(); };
+      if (r.mode === "draw") bindDraw();
+      renderStats(); renderEntries();
+    }
+    const err = e => { console.warn(e); toast("לא הצלחנו לשמור 😕"); };
+
+    function renderStats() {
+      const el = $("#stats");
+      if (!el || !r) return;
+      const valid = entries.filter(e => !e.x).length;
+      const out = [`<div class="stat"><b>${r.n}</b><span>נרשמו</span></div>`];
+      if (r.mode === "draw") out.push(`<div class="stat"><b>${flatPrizes(r).length}</b><span>זוכים יוגרלו</span></div>`);
+      else out.push(`<div class="stat"><b>${prizesLeft(r)}</b><span>פרסים נשארו</span></div>`);
+      if (r.end && statusOf(r).k === "open") out.push(`<div class="stat"><b id="left">${fmtLeft(r.end.toMillis() - Date.now())}</b><span>עד הסגירה</span></div>`);
+      if (valid !== r.n && entries.length) out.push(`<div class="stat"><b>${valid}</b><span>כשרים להגרלה</span></div>`);
+      el.innerHTML = out.join("");
+    }
+
+    // ------------------------------------------------------------------
+    //  טבלה
+    function winOf(e) { return prizeOf(r, e.no); }
+    function renderEntries() {
+      const tb = $("#tbody");
+      if (!tb || !r) return;
+      $("#thead").innerHTML = `<tr><th>#</th><th>מתי</th>${r.fl.map(f => `<th>${esc(f.l)}</th>`).join("")}<th>קוד</th><th>פרס</th><th></th></tr>`;
+      const q = search.trim().toLowerCase();
+      const list = entries.filter(e => !q || [e.no, e.code, ...Object.values(e.f || {})].join(" ").toLowerCase().includes(q));
+      tb.innerHTML = list.length ? list.map(e => {
+        const w = winOf(e);
+        return `<tr class="${w ? "won" : ""} ${e.x ? "dq" : ""}">
+          <td><b>${e.no}</b></td><td class="hint">${fmtTime(e.at)}</td>
+          ${r.fl.map(f => `<td${["phone", "email"].includes(f.t) ? ' class="mono"' : ""}>${f.t === "phone" && e.f?.[f.id] ? `<a href="tel:${esc(e.f[f.id])}">${esc(e.f[f.id])}</a>` : esc(e.f?.[f.id] || "")}</td>`).join("")}
+          <td class="mono">${esc(e.code)}</td>
+          <td>${w ? `<span class="tag">🏆 ${esc(w.prize)}</span>` : ""}</td>
+          <td><button class="btn sm ghost" data-dq="${e.uid}" title="${e.x ? "החזרה" : "פסילה"}">${e.x ? "↩️" : "🚫"}</button></td></tr>`;
+      }).join("") : `<tr><td colspan="${r.fl.length + 5}" class="center hint" style="padding:30px">${entries.length ? "אין תוצאות" : "עוד אין משתתפים. שלחו את הקישור! 🚀"}</td></tr>`;
+      $$("[data-dq]").forEach(b => b.onclick = () => {
+        const e = entries.find(x => x.uid === b.dataset.dq);
+        fs.updateDoc(fs.doc(db, "hg_raffles", id, "e", e.uid), { x: !e.x }).catch(err);
+      });
+    }
+
+    function csv() {
+      const head = ["מספר", "זמן", ...r.fl.map(f => f.l), "קוד", "פרס", "נפסל"];
+      const rows = entries.map(e => [e.no, fmtTime(e.at), ...r.fl.map(f => e.f?.[f.id] || ""), e.code, winOf(e)?.prize || "", e.x ? "כן" : ""]);
+      const q = v => `"${String(v).replace(/"/g, '""')}"`;
+      const blob = new Blob(["﻿" + [head, ...rows].map(x => x.map(q).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${r.t.replace(/[\\/:*?"<>|]/g, "")} - משתתפים.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+
+    // ------------------------------------------------------------------
+    //  הגרלה
+    function drawCard() {
+      const fp = flatPrizes(r);
+      if (r.st === "drawn") return `<div class="card reel-box" id="draw-card">
+        <h2>🏆 הזוכים</h2><p class="sub">הוגרל ב-${fmtTime(r.dt)}. ${r.pub === false ? "הזוכים לא מוצגים למשתתפים (רק כל זוכה רואה שזכה)." : "המשתתפים רואים את הרשימה."}</p>
+        <div class="winners">${r.w.map((no, i) => {
+          const e = entries.find(x => x.no === no);
+          return `<div class="winner"><span class="pl">${i + 1}</span><span class="nm">#${no} · ${esc(e ? fullLabel(e) : "")}</span><span class="pz">${esc(fp[i] || "")}</span>
+            <button class="btn sm ghost" data-rep="${i}" title="זוכה לא ענה? מגרילים מישהו אחר במקומו">🔄 להחליף</button></div>`;
+        }).join("")}</div>
+        <div class="row mt" style="justify-content:center"><button class="btn" id="redraw">🎲 להגריל הכל מחדש</button></div></div>`;
+      return `<div class="card reel-box" id="draw-card">
+        <div style="font-size:54px">🎲</div><h2>ההגרלה</h2>
+        <p class="sub">${r.end && !isEnded(r) ? `ההרשמה נסגרת ב-${fmtTime(r.end)}. אפשר להגריל גם לפני.` : "מוכנים?"} כל מי שהדף פתוח אצלו יראה את ההגרלה בשידור חי.</p>
+        <div class="reel hidden" id="reel"></div><div class="winners" id="dr-w"></div>
+        <button class="btn primary big mt" id="draw">🎲 מגרילים עכשיו!</button></div>`;
+    }
+    function fullLabel(e) {
+      const nf = r.fl.find(f => f.t === "name");
+      return (nf && e.f?.[nf.id]) || Object.values(e.f || {})[0] || `כרטיס ${e.code}`;
+    }
+    function bindDraw() {
+      if ($("#draw")) $("#draw").onclick = () => doDraw();
+      if ($("#redraw")) $("#redraw").onclick = () => { if (confirm("להגריל את כל הזוכים מחדש? הזוכים הנוכחיים יבוטלו.")) doDraw(); };
+      $$("[data-rep]").forEach(b => b.onclick = () => replace(+b.dataset.rep));
+    }
+    const pubLabel = e => r.pub === false ? "" : entryLabel(r, e);
+
+    async function doDraw() {
+      const pool = entries.filter(e => !e.x);
+      if (!pool.length) return toast("אין עדיין משתתפים להגרלה");
+      const fp = flatPrizes(r), n = Math.min(fp.length, pool.length);
+      const left = [...pool], picked = [];
+      for (let i = 0; i < n; i++) picked.push(left.splice(randInt(left.length), 1)[0]);
+      drawing = true;
+      try {
+        await fs.updateDoc(rref, { st: "drawn", w: picked.map(e => e.no), wl: picked.map(pubLabel), dt: fs.serverTimestamp() });
+      } catch (e) { drawing = false; return err(e); }
+      // אנימציה אצל המנהל (במקביל למשתתפים)
+      const card = $("#draw-card");
+      card.innerHTML = `<div style="font-size:50px">🥁</div><h2>מגרילים!</h2><p class="sub" id="dr-p"></p><div class="reel" id="reel"></div><div class="winners" id="dr-w"></div>`;
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
+      const names = pool.map(fullLabel), show = Math.min(n, 5);
+      for (let i = 0; i < n; i++) {
+        $("#dr-p").textContent = fp[i] ? `פרס ${i + 1}: ${fp[i]}` : "";
+        if (i < show) await spinReel($("#reel"), names, fullLabel(picked[i]), i ? 1800 : 2800);
+        $("#dr-w").insertAdjacentHTML("beforeend", `<div class="winner"><span class="pl">${i + 1}</span><span class="nm">#${picked[i].no} · ${esc(fullLabel(picked[i]))}</span><span class="pz">${esc(fp[i] || "")}</span></div>`);
+      }
+      confetti(5000);
+      await new Promise(res => setTimeout(res, 2200));
+      drawing = false;
+      render();
+    }
+    async function replace(i) {
+      const taken = new Set(r.w);
+      const pool = entries.filter(e => !e.x && !taken.has(e.no));
+      if (!pool.length) return toast("אין משתתפים נוספים להגריל");
+      const old = entries.find(e => e.no === r.w[i]);
+      if (!confirm(`להגריל מישהו אחר במקום #${r.w[i]}${old ? " (" + fullLabel(old) + ")" : ""}? הוא ייפסל.`)) return;
+      const e = pool[randInt(pool.length)];
+      const w = [...r.w], wl = [...(r.wl || [])];
+      w[i] = e.no; wl[i] = pubLabel(e);
+      try {
+        const b = fs.writeBatch(db);
+        b.update(rref, { w, wl, dt: fs.serverTimestamp() });
+        if (old) b.update(fs.doc(db, "hg_raffles", id, "e", old.uid), { x: true });
+        await b.commit();
+        confetti(2500);
+        toast(`🏆 הזוכה החדש: #${e.no} · ${fullLabel(e)}`, 4000);
+      } catch (x) { err(x); }
+    }
+
+    // ------------------------------------------------------------------
+    //  עריכה
+    let draftEd = null;
+    function openEditor() {
+      draftEd = fromDoc(r);
+      const locked = r.n > 0;
+      mountEditor($("#editor"), draftEd, { lock: { mode: locked, fields: locked } });
+      $("#ed-err").textContent = "";
+      $("#modal").classList.remove("hidden");
+      document.body.style.overflow = "hidden";
+    }
+    const closeEd = () => { $("#modal").classList.add("hidden"); document.body.style.overflow = ""; applyTheme(r.th?.c); };
+    $("#ed-close").onclick = $("#ed-cancel").onclick = closeEd;
+    $("#modal").onclick = e => { if (e.target.id === "modal") closeEd(); };
+    $("#ed-save").onclick = async () => {
+      // שעת סיום שעברה מותרת אם לא שינו אותה
+      const sameEnd = r.end && draftEd.end && r.end.toMillis() === draftEd.end.getTime();
+      const p = problems(draftEd).filter(x => !(x[0] === "rules" && sameEnd));
+      if (p.length) { $("#ed-err").textContent = p[0][1]; return; }
+      const d = toDoc(draftEd);
+      if (r.n > 0) { d.mode = r.mode; d.k = r.k; d.fl = r.fl; d.fk = r.fk; d.uq = r.uq; d.cap = r.mode === "draw" ? d.cap : (r.mode === "first" ? d.tot : d.tot * r.k); }
+      if (r.st === "drawn") d.wl = r.w.map(no => { const e = entries.find(x => x.no === no); return e ? (d.pub ? entryLabel({ ...r, ...d }, e) : "") : ""; });
+      $("#ed-save").disabled = true;
+      try { await fs.updateDoc(rref, d); closeEd(); toast("נשמר ✓"); }
+      catch (e) { err(e); }
+      $("#ed-save").disabled = false;
+    };
+
+    // ------------------------------------------------------------------
+    async function del() {
+      if (!confirm(`למחוק את "${r.t}" וכל ${r.n} המשתתפים? אי אפשר לשחזר.`)) return;
+      try {
+        const docs = [];
+        for (const e of entries) {
+          docs.push(fs.doc(db, "hg_raffles", id, "e", e.uid));
+          if (e.uk) docs.push(fs.doc(db, "hg_raffles", id, "u", e.uk));
+        }
+        for (let i = 0; i < docs.length; i += 400) {
+          const b = fs.writeBatch(db);
+          docs.slice(i, i + 400).forEach(d => b.delete(d));
+          await b.commit();
+        }
+        await fs.deleteDoc(rref);
+        await fs.deleteDoc(fs.doc(db, "hg_keys", id));
+        await fs.deleteDoc(fs.doc(db, "hg_raffles", id, "mg", uid)).catch(() => {});
+        forgetRaffle(id);
+        location.href = "./";
+      } catch (e) { err(e); }
+    }
+
+    function bigQr() {
+      const ov = document.createElement("div");
+      ov.className = "modal";
+      ov.innerHTML = `<div class="center" style="max-width:min(80vh,90vw)"><h1 style="font-size:clamp(28px,5vw,54px);margin-bottom:16px">${esc(r.th?.e || "🎁")} ${esc(r.t)}</h1>
+        <div class="qr" style="width:min(70vh,85vw);margin:0 auto">${$("#qr").innerHTML}</div>
+        <p style="font-size:22px;margin-top:16px">סורקים ונכנסים להגרלה!</p><p class="count" id="qr-n">${r.n} נרשמו</p></div>`;
+      ov.onclick = () => { ov.remove(); clearInterval(t); };
+      document.body.append(ov);
+      const t = setInterval(() => { const el = $("#qr-n", ov); if (el) el.textContent = `${r.n} נרשמו`; }, 1000);
+      ov.requestFullscreen?.().catch(() => {});
+    }
+
+    setInterval(() => {
+      const el = $("#left");
+      if (el && r?.end) {
+        const ms = r.end.toMillis() - Date.now();
+        if (ms > 0) el.textContent = fmtLeft(ms); else render();
+      }
+    }, 1000);
+  </script>
+</body>
+</html>

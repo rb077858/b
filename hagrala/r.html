@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>הגרלה 🎁</title>
+  <meta name="theme-color" content="#7b2ff7">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&family=Secular+One&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=20261130a">
+</head>
+<body>
+  <div class="narrow">
+    <div id="app"><div class="spinner"></div></div>
+    <footer>רוצים הגרלה משלכם? <a href="./">יוצרים בחינם, בלי הרשמה</a></footer>
+  </div>
+
+  <script type="module">
+    import { $, $$, esc, bgBlobs, applyTheme, ensureAuth, auth, db, fs, rid, toast, confetti, spinReel,
+             FIELD_TYPES, normField, checkField, prizeOf, prizesLeft, flatPrizes, statusOf, isEnded, fmtLeft } from "./common.js";
+    import { heroHtml } from "./editor.js";
+
+    bgBlobs();
+    const id = new URLSearchParams(location.search).get("i") || "";
+    const app = $("#app");
+    let r = null, me = null, uid = null, loadedMe = false;
+    let animating = false, revealed = null, celebrated = false, draft = {};
+
+    const fail = (t, s = "") => app.innerHTML = `<div class="card center"><div style="font-size:64px">🙈</div><h2>${t}</h2><p class="sub">${s}</p><a class="btn primary" href="./">יוצרים הגרלה חדשה</a></div>`;
+    if (!/^[A-Za-z0-9]{8,32}$/.test(id)) fail("הקישור לא תקין", "בדקו שהעתקתם את כל הקישור.");
+    else start();
+
+    async function start() {
+      try { uid = (await ensureAuth()).uid; }
+      catch { return fail("אין חיבור", "בדקו את האינטרנט ונסו לרענן."); }
+      fs.onSnapshot(fs.doc(db, "hg_raffles", id), snap => {
+        if (!snap.exists()) return fail("ההגרלה לא נמצאה", "אולי היא נמחקה, או שהקישור חסר.");
+        const prev = r;
+        r = snap.data();
+        applyTheme(r.th?.c);
+        document.title = `${r.th?.e || "🎁"} ${r.t}`;
+        // הגרלה חיה: הסטטוס עבר ל"הוגרל" עכשיו - מריצים אנימציה
+        const fresh = r.st === "drawn" && r.dt && Date.now() - r.dt.toMillis() < 20000;
+        if (r.st === "drawn" && (prev?.st !== "drawn" || prev?.dt?.toMillis() !== r.dt?.toMillis())) {
+          revealed = fresh ? 0 : null;
+          celebrated = false;
+        }
+        if (r.st !== "drawn") revealed = null;
+        render();
+      }, () => fail("אין גישה להגרלה"));
+      try {
+        const e = await fs.getDoc(fs.doc(db, "hg_raffles", id, "e", uid));
+        me = e.exists() ? e.data() : null;
+      } catch { me = null; }
+      loadedMe = true;
+      render();
+    }
+
+    function leftText() {
+      if (!r) return "";
+      const st = statusOf(r);
+      if (st.k !== "open") return "";
+      const parts = [];
+      if (r.end) parts.push(`⏳ נסגר בעוד <span id="left" class="count" style="font-size:inherit">${fmtLeft(r.end.toMillis() - Date.now())}</span>`);
+      return parts.join(" · ");
+    }
+
+    function statsHtml() {
+      const st = statusOf(r), out = [];
+      if (r.cnt !== false) out.push(`<div class="stat"><b>${r.n}</b><span>נרשמו</span></div>`);
+      if (r.mode !== "draw" && r.st !== "drawn") out.push(`<div class="stat"><b>${prizesLeft(r)}</b><span>פרסים נשארו</span></div>`);
+      if (r.mode === "nth" && st.k === "open") {
+        const next = (Math.floor(r.n / r.k) + 1) * r.k;
+        out.push(`<div class="stat"><b>#${next}</b><span>הזוכה הבא</span></div>`);
+      }
+      return out.length ? `<div class="stats">${out.join("")}</div>` : "";
+    }
+
+    function render() {
+      if (!r || !loadedMe || animating) return;
+      const st = statusOf(r);
+      let body = "";
+
+      if (me) body = ticketHtml();
+      else if (st.k === "open") body = formHtml();
+      else body = `<div class="card center"><div style="font-size:54px">${st.k === "drawn" ? "🎉" : "🔒"}</div>
+        <h2>${st.k === "drawn" ? "ההגרלה כבר התקיימה" : st.k === "full" ? (r.mode === "draw" ? "ההרשמה מלאה" : "כל הפרסים חולקו!") : "ההרשמה נסגרה"}</h2>
+        <p class="sub">${st.k === "drawn" ? "" : "אולי בפעם הבאה 😉"}</p></div>`;
+
+      app.innerHTML = `<div class="card" style="padding:0;overflow:hidden">${heroHtml(r, { status: st, left: leftText() })}
+        <div style="padding:0 22px 22px">${statsHtml()}</div></div>
+        <div class="mt">${body}</div>
+        ${winnersHtml()}`;
+
+      if (!me && st.k === "open") bindForm();
+      if (r.st === "drawn" && revealed === 0) playDraw();
+      maybeCelebrate();
+    }
+
+    // ---------------- טופס הרשמה
+    function formHtml() {
+      const fields = r.fl.map(f => {
+        const ft = FIELD_TYPES[f.t] || FIELD_TYPES.text;
+        return `<label class="f"><span>${esc(f.l)}${f.r ? "" : " (לא חובה)"}</span>
+          <input class="in" data-f="${f.id}" type="${ft.it}" autocomplete="${ft.ac}" placeholder="${ft.ph}" ${f.t === "phone" ? 'dir="ltr" inputmode="tel"' : ""} ${f.t === "email" ? 'dir="ltr"' : ""} maxlength="200" value="${esc(draft[f.id] || "")}">
+          <div class="err-t" data-err="${f.id}"></div></label>`;
+      }).join("");
+      return `<div class="card">
+        ${r.fl.length ? `<h2>נכנסים להגרלה</h2><p class="sub">${r.mode === "first" ? "מהר! הראשונים זוכים ⚡" : r.mode === "nth" ? `כל נכנס ${r.k} זוכה מיד 🎯` : "ממלאים, ומחכים להגרלה 🤞"}</p>` : ""}
+        ${fields}
+        ${r.terms ? `<details class="mb"><summary class="hint" style="cursor:pointer">תקנון</summary><p class="hint" style="white-space:pre-line">${esc(r.terms)}</p></details>
+          <label class="mini mb" style="font-size:15px;color:var(--ink)"><input type="checkbox" id="agree"> קראתי ומסכים/ה לתקנון</label>` : ""}
+        <div class="err-t mb" id="ferr"></div>
+        <button class="btn primary big" id="join">${r.mode === "draw" ? "אני בפנים! 🎉" : "תופס/ת! ⚡"}</button>
+      </div>`;
+    }
+    function bindForm() {
+      $$("[data-f]").forEach(el => el.oninput = () => { draft[el.dataset.f] = el.value; el.classList.remove("err"); $(`[data-err="${el.dataset.f}"]`).textContent = ""; });
+      $("#join").onclick = join;
+    }
+
+    let joining = false;
+    async function join() {
+      if (joining) return;
+      const f = {};
+      let bad = false;
+      for (const fd of r.fl) {
+        const el = $(`[data-f="${fd.id}"]`);
+        const v = normField(fd, el.value);
+        const e = checkField(fd, v);
+        $(`[data-err="${fd.id}"]`).textContent = e;
+        el.classList.toggle("err", !!e);
+        if (e) bad = true;
+        if (v) f[fd.id] = v;
+      }
+      if (bad) return;
+      if (r.terms && !$("#agree").checked) { $("#ferr").textContent = "צריך לאשר את התקנון"; return; }
+      joining = true;
+      const btn = $("#join");
+      btn.disabled = true; btn.textContent = "רושמים אותך... 🤞";
+      const code = rid(6, "ABCDEFGHJKLMNPQRSTUVWXYZ23456789");
+      try {
+        const rref = fs.doc(db, "hg_raffles", id), eref = fs.doc(db, "hg_raffles", id, "e", uid);
+        const no = await fs.runTransaction(db, async tx => {
+          const cur = (await tx.get(rref)).data();
+          if (statusOf(cur).k !== "open") throw new Error("closed");
+          const no = cur.n + 1;
+          tx.update(rref, { n: no });
+          const e = { no, at: fs.serverTimestamp(), f, code };
+          if (cur.uq) { e.uk = f[cur.uq]; tx.set(fs.doc(db, "hg_raffles", id, "u", e.uk), { uid }); }
+          tx.set(eref, e);
+          return no;
+        });
+        me = { no, f, code };
+        draft = {};
+        render();
+      } catch (e) {
+        console.warn(e);
+        joining = false;
+        // אולי כבר רשום מהמכשיר הזה (טאב אחר)
+        try { const s = await fs.getDoc(fs.doc(db, "hg_raffles", id, "e", uid)); if (s.exists()) { me = s.data(); return render(); } } catch {}
+        const closed = e.message === "closed" || statusOf(r).k !== "open";
+        const ul = r.fl.find(x => x.id === r.uq)?.l || "";
+        const msg = closed ? "אוי, ההרשמה נסגרה הרגע 😬"
+          : r.uq && e.code === "permission-denied" ? `כבר נרשמו להגרלה עם ה${ul.replace(/^ה/, "")} הזה`
+          : "משהו השתבש, נסו שוב.";
+        render();
+        if ($("#ferr")) $("#ferr").textContent = msg;
+        else toast(msg);
+      }
+    }
+
+    // ---------------- הכרטיס שלי
+    function ticketHtml() {
+      const win = prizeOf(r, me.no);
+      const code = `<div class="code">${esc(me.code)}</div>`;
+      if (r.mode !== "draw" || r.st === "drawn") {
+        if (r.mode === "draw" && revealed !== null) return `<div class="ticket"><div class="hint">כרטיס</div><div class="no">#${me.no}</div><p>ההגרלה מתחילה... 🥁</p></div>`;
+        if (win) return `<div class="ticket win"><div class="shine"></div>
+          <div style="font-size:60px;position:relative">🏆</div>
+          <h2 style="position:relative">זכית!!!</h2>
+          <p style="position:relative;font-size:20px;font-weight:700;margin:6px 0">${esc(win.prize)}</p>
+          <p style="position:relative;margin:0">כרטיס #${me.no} · הראו את הקוד למארגנים</p>
+          <div style="position:relative">${code}</div></div>`;
+        return `<div class="ticket"><div style="font-size:50px">${r.mode === "nth" ? "🎯" : "💫"}</div>
+          <h2>הפעם לא...</h2>
+          <p class="sub" style="color:#fffc">${r.mode === "nth" ? `נכנסת #${me.no}. הזוכים היו מספרים שמתחלקים ב-${r.k}` : r.mode === "first" ? `נכנסת #${me.no} - מישהו היה מהיר יותר` : "לא עלית בהגרלה הפעם"}. בהצלחה בפעם הבאה!</p>
+          <div class="hint">כרטיס #${me.no}</div></div>`;
+      }
+      return `<div class="ticket">
+        <div class="hint" style="color:#fffc">את/ה בפנים! 🎉 מספר הכרטיס</div>
+        <div class="no">#${me.no}</div>
+        ${code}
+        <p style="margin:14px 0 0">${r.end && !isEnded(r) ? "ההגרלה אחרי סגירת ההרשמה." : "מחכים שהמארגנים יגרילו."} תשאירו את הדף פתוח - ההגרלה בשידור חי כאן 📺</p>
+      </div>`;
+    }
+
+    function winnersHtml() {
+      if (r.st !== "drawn" || r.pub === false || revealed !== null) return "";
+      const fp = flatPrizes(r);
+      return `<div class="card mt"><h2>🏆 הזוכים</h2><div class="winners">${(r.wl || []).map((n, i) => `
+        <div class="winner" style="animation-delay:${i * 80}ms"><span class="pl">${i + 1}</span><span class="nm">${esc(n)}</span><span class="pz">${esc(fp[i] || "")}</span></div>`).join("")}</div></div>`;
+    }
+
+    // ---------------- הגרלה חיה
+    async function playDraw() {
+      animating = true;
+      const fp = flatPrizes(r);
+      const labels = r.pub === false ? r.w.map(n => `#${n}`) : (r.wl || []).map((l, i) => l || `#${r.w[i]}`);
+      const pool = Array.from({ length: Math.min(r.n, 60) }, () => `#${1 + Math.floor(Math.random() * Math.max(1, r.n))}`);
+      app.innerHTML = `<div class="card reel-box"><div style="font-size:50px">🥁</div><h2>מגרילים!</h2>
+        <p class="sub" id="dr-p"></p><div class="reel" id="reel"></div><div class="winners" id="dr-w"></div></div>`;
+      const show = Math.min(labels.length, 5);
+      for (let i = 0; i < labels.length; i++) {
+        $("#dr-p").textContent = fp[i] ? `פרס ${i + 1}: ${fp[i]}` : "";
+        if (i < show) await spinReel($("#reel"), pool, labels[i], i ? 1800 : 2800);
+        $("#dr-w").insertAdjacentHTML("beforeend", `<div class="winner"><span class="pl">${i + 1}</span><span class="nm">${esc(labels[i])}</span><span class="pz">${esc(fp[i] || "")}</span></div>`);
+        if (me && r.w[i] === me.no) { confetti(); celebrated = true; }
+      }
+      await new Promise(res => setTimeout(res, 1400));
+      animating = false;
+      revealed = null;
+      render();
+    }
+    function maybeCelebrate() {
+      if (celebrated || !me) return;
+      if ((r.mode !== "draw" || r.st === "drawn") && revealed === null && prizeOf(r, me.no)) { celebrated = true; confetti(5000); }
+    }
+
+    // שעון
+    setInterval(() => {
+      if (!r || animating) return;
+      const el = $("#left");
+      if (r.end && statusOf(r).k === "open") { if (el) el.textContent = fmtLeft(r.end.toMillis() - Date.now()); }
+      else if (el) render();
+    }, 1000);
+  </script>
+</body>
+</html>

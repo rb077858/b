@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>הגרלה - יוצרים דף הגרלה בשניות</title>
+  <meta name="description" content="יוצרים דף הגרלה מעוצב בכמה לחיצות, בלי הרשמה: מי שמגיע ראשון, הגרלה בין כולם או כל נכנס N.">
+  <meta name="theme-color" content="#7b2ff7">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&family=Secular+One&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=20261130a">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="logo" href="./"><b>🎁</b>הגרלה</a>
+      <a class="btn sm" href="#mine" id="mine-link" hidden>ההגרלות שלי</a>
+    </header>
+
+    <section class="landing" id="landing">
+      <h1>דף הגרלה<br><span class="g">בשלוש לחיצות</span></h1>
+      <p>בלי הרשמה ובלי סיסמה. בוחרים סוג, כותבים מה הפרס, ושולחים קישור. ההגרלה עצמה בשידור חי 🎲</p>
+      <div class="row mt" style="justify-content:center">
+        <button class="btn primary big" style="width:auto" id="go">✨ יוצרים הגרלה</button>
+      </div>
+    </section>
+
+    <div class="layout hidden" id="wizard">
+      <div>
+        <div class="steps" id="steps"><i></i><i></i><i></i><i></i></div>
+        <div class="card step">
+          <h2 id="st-title"></h2>
+          <p class="sub" id="st-sub"></p>
+          <div id="editor"></div>
+          <p class="err-t" id="st-err"></p>
+          <div class="row spread mt">
+            <button class="btn ghost" id="back">→ חזרה</button>
+            <div class="row">
+              <button class="btn" id="fast">ליצור כבר ⚡</button>
+              <button class="btn primary" id="next">הבא ←</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <aside class="preview">
+        <div class="lbl">ככה זה ייראה למשתתפים</div>
+        <div class="phone" id="phone"><div class="pbg"></div><div id="pv"></div>
+          <div style="padding:0 16px 20px"><button class="btn primary big" tabindex="-1">אני בפנים! 🎉</button></div>
+        </div>
+      </aside>
+    </div>
+
+    <section class="card mt hidden" id="mine">
+      <h2>ההגרלות שלי</h2>
+      <p class="sub">נשמרות רק בדפדפן הזה. בכל מכשיר אחר פותחים דרך קישור הניהול.</p>
+      <div class="mine" id="mine-list"></div>
+    </section>
+
+    <footer>הגרלה · <a href="../">reembir.com/b</a></footer>
+  </div>
+
+  <script type="module">
+    import { $, $$, esc, bgBlobs, applyTheme, ensureAuth, db, fs, rid, rememberRaffle, myRaffles, manageUrl, toast, MODES } from "./common.js";
+    import { mountEditor, defaults, toDoc, problems, heroHtml } from "./editor.js";
+
+    bgBlobs();
+    ensureAuth().catch(() => {});   // מכינים מראש, כדי שהיצירה תהיה מיידית
+
+    const STEPS = [
+      { s: ["mode"], t: "איזה סוג הגרלה?", sub: "אפשר לשנות כל דבר גם אחר כך, מדף הניהול." },
+      { s: ["basics"], t: "מה מגרילים?", sub: "שם, פרסים, ואימוג'י שיגיד הכל." },
+      { s: ["fields"], t: "מה המשתתפים ימלאו?", sub: "שם? טלפון? אימייל? שאלה משלכם?" },
+      { s: ["rules", "look"], t: "עוד כמה פרטים, ועיצוב", sub: "הכל אופציונלי. ברירת המחדל מצוינת." }
+    ];
+    const s = defaults();
+    let step = 0;
+    const ed = mountEditor($("#editor"), s, { onChange: () => preview() });
+
+    function preview() {
+      applyTheme(s.th);
+      $("#pv").innerHTML = heroHtml(toDoc(s));
+    }
+    function paint() {
+      const st = STEPS[step];
+      ed.show(st.s);
+      $("#st-title").textContent = st.t;
+      $("#st-sub").textContent = st.sub;
+      $("#st-err").textContent = "";
+      $$("#steps i").forEach((el, i) => el.classList.toggle("on", i <= step));
+      $("#back").style.visibility = step ? "visible" : "hidden";
+      $("#next").textContent = step === STEPS.length - 1 ? "🚀 יוצרים!" : "הבא ←";
+      $("#fast").classList.toggle("hidden", step === 0 || step === STEPS.length - 1);
+      const card = $(".step");
+      card.classList.remove("step"); void card.offsetWidth; card.classList.add("step");
+      preview();
+    }
+
+    $("#go").onclick = () => {
+      $("#landing").classList.add("hidden");
+      $("#wizard").classList.remove("hidden");
+      paint();
+      scrollTo({ top: 0, behavior: "smooth" });
+    };
+    if (location.hash === "#new") $("#go").click();
+
+    $("#back").onclick = () => { if (step) { step--; paint(); } };
+    $("#next").onclick = () => {
+      if (step === 1) {
+        const p = problems(s).find(x => x[0] === "basics");
+        if (p) { $("#st-err").textContent = p[1]; return; }
+      }
+      if (step < STEPS.length - 1) { step++; paint(); }
+      else create();
+    };
+    $("#fast").onclick = () => create();
+
+    // מקש Enter בשדה השם = הבא
+    $("#editor").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); $("#next").click(); } });
+
+    let busy = false;
+    async function create() {
+      const p = problems(s);
+      if (p.length) {
+        const i = STEPS.findIndex(x => x.s.includes(p[0][0]));
+        if (i >= 0 && i !== step) { step = i; paint(); }
+        $("#st-err").textContent = p[0][1];
+        return;
+      }
+      if (busy) return;
+      busy = true;
+      const btns = [$("#next"), $("#fast")];
+      btns.forEach(b => b.disabled = true);
+      $("#next").textContent = "יוצרים... ✨";
+      try {
+        const u = await ensureAuth();
+        const id = rid(10), key = rid(32);
+        const b = fs.writeBatch(db);
+        b.set(fs.doc(db, "hg_raffles", id), {
+          ...toDoc(s), st: "open", n: 0, w: [], wl: [], dt: null, owner: u.uid, c: fs.serverTimestamp()
+        });
+        b.set(fs.doc(db, "hg_keys", id), { key });
+        b.set(fs.doc(db, "hg_raffles", id, "mg", u.uid), { key, at: fs.serverTimestamp() });
+        await b.commit();
+        rememberRaffle(id, key, s.t.trim());
+        location.href = manageUrl(id, key).replace("#", "&new=1#");
+      } catch (e) {
+        console.error(e);
+        $("#st-err").textContent = "משהו השתבש ביצירה. נסו שוב בעוד רגע.";
+        btns.forEach(b => b.disabled = false);
+        paint();
+        busy = false;
+      }
+    }
+
+    // ההגרלות שלי
+    const mine = myRaffles();
+    if (mine.length) {
+      $("#mine-link").hidden = false;
+      $("#mine").classList.remove("hidden");
+      $("#mine-list").innerHTML = mine.map(m => `<a href="${esc(manageUrl(m.id, m.key))}"><span>🎁 ${esc(m.t || m.id)}</span><span class="hint">${new Date(m.at).toLocaleDateString("he-IL")}</span></a>`).join("");
+    }
+  </script>
+</body>
+</html>
