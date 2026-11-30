@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>סקין למשחק הדינוזאור</title>
+  <meta name="description" content="בוחרים אייקון לכל דמות במשחק הדינוזאור של כרום, מורידים תמונה ומחליפים את הסקין בעזרת פקודה בקונסול">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦖</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hdr">
+    <div class="brand">
+      <div class="logo">🦖</div>
+      <div>
+        <h1>סקין למשחק הדינוזאור</h1>
+        <p>בוחרים אייקון לכל דבר במשחק, מורידים תמונה, ומחליפים אותה בכרום בפקודה אחת</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card preview-card">
+      <div class="row-between">
+        <h2>תצוגה מקדימה</h2>
+        <div class="btns">
+          <button id="nightBtn" class="btn ghost" type="button">🌙 לילה</button>
+          <button id="pauseBtn" class="btn ghost" type="button">⏸️ עצור</button>
+        </div>
+      </div>
+      <div class="game-box" id="gameBox"><canvas id="game" width="1200" height="300"></canvas></div>
+      <details class="sheet-details">
+        <summary>גיליון הסקין המלא (זו התמונה שתורד)</summary>
+        <div class="sheet-scroll"><canvas id="sheet"></canvas></div>
+      </details>
+    </section>
+
+    <section class="card">
+      <div class="row-between">
+        <h2>הגדרות כלליות</h2>
+      </div>
+      <div class="globals">
+        <label class="chk"><input type="checkbox" id="optGray"> גווני אפור (כמו המקור)</label>
+        <label class="chk"><input type="checkbox" id="optPixel"> אפקט פיקסלים</label>
+        <label class="btn ghost file-btn">🖼️ תבנית אחרת
+          <input type="file" id="tplFile" accept="image/png,image/*" hidden>
+        </label>
+        <button class="btn ghost" id="tplReset" type="button">↩️ תבנית ברירת מחדל</button>
+        <button class="btn ghost" id="randAll" type="button">🎲 הגרל הכל (DiceBear)</button>
+        <button class="btn ghost" id="resetAll" type="button">🧹 אפס בחירות</button>
+      </div>
+      <p class="hint" id="tplInfo"></p>
+    </section>
+
+    <section id="slots" class="slots"></section>
+
+    <section class="card finish">
+      <h2>1. הורדת התמונה</h2>
+      <p>התמונה נשמרת במכשיר. את אותו קובץ תבחרו בשלב הבא.</p>
+      <button id="downloadBtn" class="btn primary big" type="button">⬇️ הורד את הסקין (dino-skin.png)</button>
+
+      <h2>2. הפקודה לקונסול</h2>
+      <ol class="steps">
+        <li>פותחים טאב חדש בכרום וכותבים בשורת הכתובת <code>chrome://dino</code></li>
+        <li>פותחים את כלי המפתחים (<kbd>F12</kbd> או <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd>) ועוברים ל־Console</li>
+        <li>מדביקים את הפקודה ולוחצים <kbd>Enter</kbd>. אם כרום חוסם הדבקה, כותבים קודם <code>allow pasting</code> ולוחצים Enter</li>
+        <li>נפתחת חלונית בחירת קובץ: בוחרים את <b>dino-skin.png</b> וכל המשחק מתחלף</li>
+      </ol>
+      <div class="cmd-box">
+        <textarea id="cmd" readonly spellcheck="false" dir="ltr"></textarea>
+        <button id="copyBtn" class="btn primary" type="button">📋 העתק פקודה</button>
+      </div>
+      <p class="hint">אם החלונית לא נפתחה, יופיע בפינת הדף כפתור "🦖 בחירת סקין". אפשר גם לגרור את הקובץ אל הדף. רענון הדף מחזיר את המשחק המקורי.</p>
+    </section>
+  </main>
+
+  <template id="slotTpl">
+    <article class="card slot">
+      <div class="slot-head">
+        <canvas class="thumb" width="120" height="100"></canvas>
+        <div class="slot-title">
+          <h3></h3>
+          <p class="desc"></p>
+        </div>
+      </div>
+      <div class="modes" role="tablist"></div>
+      <div class="panel"></div>
+    </article>
+  </template>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
