@@ -6,6 +6,7 @@
 - ⚡ **First come**: the first N people to enter win right away (N = number of prizes).
 - 🎲 **Draw among everyone**: everyone signs up, and the organizer draws winners. Anyone with the page open sees the draw live (a slot-machine reel and confetti).
   The organizer can give a participant **several tickets** (−/+ in the table, or in the edit window): each ticket is one chance, and the draw is weighted accordingly (each participant wins at most once). The participant sees how many tickets they have live, and the count also appears on the ticket image.
+  **Automatic bonus tickets** (in the settings): "the first N to enter get X tickets" and/or "whoever signs up by [time] gets X tickets" (up to 10 rules; the highest one applies). The bonuses show as banners on the raffle page ("נשארו 3" (3 left), the time), and the participant gets a message when they win a bonus. A number the organizer sets by hand beats the rules (🎁 in the table = a bonus from a rule).
 - 🎯 **Every Nth entrant wins**: every 10th person (or any number you pick) wins right away.
 
 ## What you can set
@@ -28,5 +29,6 @@
 - Joining is a transaction that raises the counter by exactly one together with creating the entry, so the order (who was first / who was 10th) is enforced by the rules, with server time.
 - Participant details: only the organizer sees them. Each participant sees only their own entry. You can't list all the raffles.
 - Manual adds: entry `e/m<number>` + the counter raised by one in the same transaction (only with the management key). Editing: details only (`f`/`uk`). The number, time and code stay fixed, and changing a phone moves the duplicate-block doc.
+- Bonus rules: field `bt` on the raffle (a list, up to 10). Computed on screen from the entry number and the server time, so no participant can fake them.
 - Tickets: field `t` on the entry (int 1-10000, default 1). Only the organizer sets it; a participant can't set it when joining.
 - Tests: `firebase/rules-test/test-hagrala.mjs`.

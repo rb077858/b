@@ -19,7 +19,7 @@
 
   <script type="module">
     import { $, $$, esc, bgBlobs, applyTheme, ensureAuth, auth, db, fs, rid, toast, confetti, spinReel,
-             FIELD_TYPES, normField, checkField, prizeOf, prizesLeft, flatPrizes, statusOf, isEnded, fmtLeft } from "./common.js";
+             FIELD_TYPES, normField, checkField, prizeOf, prizesLeft, flatPrizes, statusOf, isEnded, fmtLeft, ticketsOf, liveBonuses } from "./common.js";
     import { heroHtml } from "./editor.js";
 
     bgBlobs();
@@ -56,7 +56,7 @@
         me = e.exists() ? e.data() : (joining ? me : null);
         loadedMe = true;
         render();
-        if (prev && me && (me.t || 1) > (prev.t || 1) && r?.mode === "draw") toast(`🎟️ קיבלת עוד כרטיסים! עכשיו יש לך ${me.t}`, 4000);
+        if (prev && me && r && ticketsOf(r, me) > ticketsOf(r, prev)) toast(`🎟️ קיבלת עוד כרטיסים! עכשיו יש לך ${ticketsOf(r, me)}`, 4000);
       }, () => { loadedMe = true; render(); });
     }
 
@@ -158,6 +158,7 @@
         me = { no, f, code };
         joining = false;
         draft = {};
+        if (ticketsOf(r, me) > 1) { toast(`🎁 נרשמת מוקדם - קיבלת ${ticketsOf(r, me)} כרטיסים!`, 4500); confetti(2500); }
         render();
       } catch (e) {
         console.warn(e);
@@ -196,7 +197,7 @@
         <div class="hint" style="color:#fffc">את/ה בפנים! 🎉 מספר הכרטיס</div>
         <div class="no">#${me.no}</div>
         ${code}
-        ${(me.t || 1) > 1 ? `<div class="mt"><span class="pill">🎟️ ${me.t} כרטיסים בהגרלה - יותר סיכויים!</span></div>` : ""}
+        ${ticketsOf(r, me) > 1 ? `<div class="mt"><span class="pill">🎟️ ${ticketsOf(r, me)} כרטיסים בהגרלה - יותר סיכויים!</span></div>` : ""}
         <p style="margin:14px 0 0">${r.end && !isEnded(r) ? "ההגרלה אחרי סגירת ההרשמה." : "מחכים שהמארגנים יגרילו."} תשאירו את הדף פתוח - ההגרלה בשידור חי כאן 📺</p>
       </div>`;
     }
@@ -234,8 +235,13 @@
     }
 
     // שעון
+    let bonusN = -1;
     setInterval(() => {
       if (!r || animating) return;
+      // a time bonus ended - update the banners (only when the form isn't being filled)
+      const bn = liveBonuses(r).length;
+      if (bonusN >= 0 && bn !== bonusN && !document.activeElement?.matches?.("[data-f]")) { bonusN = bn; return render(); }
+      bonusN = bn;
       const el = $("#left");
       if (r.end && statusOf(r).k === "open") { if (el) el.textContent = fmtLeft(r.end.toMillis() - Date.now()); }
       else if (el) render();

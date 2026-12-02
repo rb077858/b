@@ -262,3 +262,31 @@ export function spinReel(box, pool, final, ms = 2600) {
     setTimeout(res, ms + 150);
   });
 }
+
+// ---------------------------------------------------------------------
+//  Tickets (draw mode only): rules[]: { k: "first", n, t } = the first n get t tickets;
+//  { k: "before", at, t } = whoever joined before at gets t. The highest matching rule applies.
+//  A number the organizer set by hand (e.t) beats the rules.
+// ---------------------------------------------------------------------
+const ms = ts => ts ? (ts.toMillis ? ts.toMillis() : +ts) : Date.now();
+export function autoTickets(r, e) {
+  if (r.mode !== "draw") return 1;
+  let t = 1;
+  for (const b of r.bt || []) {
+    if (b.k === "first" && e.no <= b.n) t = Math.max(t, b.t);
+    if (b.k === "before" && b.at && ms(e.at) <= ms(b.at)) t = Math.max(t, b.t);
+  }
+  return t;
+}
+export const ticketsOf = (r, e) => r.mode !== "draw" ? 1 : (e.t || autoTickets(r, e));
+// a short description of a rule ("10 הראשונים: 5 כרטיסים")
+export function bonusText(b) {
+  if (b.k === "first") return `${b.n === 1 ? "הראשון" : `${b.n} הראשונים`} מקבלים ${b.t} כרטיסים`;
+  if (b.k === "before") return `מי שנרשם עד ${new Date(ms(b.at)).toLocaleString("he-IL", { weekday: "short", hour: "2-digit", minute: "2-digit" })} מקבל ${b.t} כרטיסים`;
+  return "";
+}
+// active bonuses for someone joining now (for the participant page, before joining)
+export function liveBonuses(r) {
+  if (r.mode !== "draw") return [];
+  return (r.bt || []).filter(b => (b.k === "first" && (r.n || 0) < b.n) || (b.k === "before" && b.at && ms(b.at) > Date.now()));
+}

@@ -152,6 +152,8 @@ textarea.in { resize: vertical; min-height: 80px; }
 .hero h1 .emo { -webkit-text-fill-color: initial; color: initial; background: none; }
 .hero .desc { color: var(--mute); white-space: pre-line; margin: 0 auto 14px; max-width: 46ch; }
 .hero .prize-img { max-width: 100%; max-height: 240px; border-radius: 18px; margin: 6px auto 14px; display: block; box-shadow: 0 18px 50px -20px #000; }
+.bonus { display: inline-block; margin: 4px 3px 0; padding: 7px 14px; border-radius: 12px; font-weight: 600; font-size: 14px; color: #1a0f00; background: linear-gradient(90deg, #ffd23f, #ffb000); box-shadow: 0 6px 20px -8px #ffb000; animation: pulseb 2.4s ease-in-out infinite; }
+@keyframes pulseb { 50% { transform: scale(1.04); } }
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 99px; background: var(--glass2); border: 1px solid var(--line); font-size: 14px; font-weight: 600; }
 .pill.open::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 var(--ok); animation: pulse 1.6s infinite; }
 @keyframes pulse { 70% { box-shadow: 0 0 0 9px transparent; } }

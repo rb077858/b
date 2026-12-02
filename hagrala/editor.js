@@ -1,7 +1,7 @@
 // =====================================================================
 //  עורך ההגדרות של הגרלה. משמש את אשף היצירה (index.html) ואת דף הניהול (m.html)
 // =====================================================================
-import { $, $$, esc, MODES, THEMES, FIELD_TYPES, flatPrizes, totalOf, capOf, prizesLeft, fs } from "./common.js";
+import { $, $$, esc, MODES, THEMES, FIELD_TYPES, flatPrizes, totalOf, capOf, prizesLeft, fs, bonusText, liveBonuses } from "./common.js";
 
 export const EMOJIS = ["🎁", "🏆", "🎉", "🍕", "🎮", "🎧", "📱", "💸", "🎟️", "🍦", "⚽", "👟", "🌴", "🍩", "💎", "🚗", "📚", "☕", "🎂", "🦄"];
 
@@ -10,7 +10,7 @@ export function defaults() {
     mode: "first", t: "", d: "", img: "", e: "🎁",
     pz: [{ n: "", q: 1 }],
     fl: [{ id: "name", t: "name", l: "שם מלא", r: true }, { id: "phone", t: "phone", l: "טלפון", r: true }],
-    uq: "phone", k: 10, cap: 0, end: null, terms: "", th: "party", pub: true, cnt: true
+    uq: "phone", k: 10, cap: 0, end: null, terms: "", th: "party", pub: true, cnt: true, bt: []
   };
 }
 // מסמך Firestore -> טיוטה
@@ -19,7 +19,8 @@ export function fromDoc(r) {
     mode: r.mode, t: r.t, d: r.d || "", img: r.img || "", e: r.th?.e || "🎁",
     pz: r.pz.map(p => ({ ...p })), fl: r.fl.map(f => ({ ...f })), uq: r.uq, k: r.k,
     cap: r.mode === "draw" ? r.cap : 0, end: r.end ? r.end.toDate() : null, terms: r.terms || "",
-    th: r.th?.c || "party", pub: r.pub !== false, cnt: r.cnt !== false
+    th: r.th?.c || "party", pub: r.pub !== false, cnt: r.cnt !== false,
+    bt: (r.bt || []).map(b => ({ ...b, at: b.at ? b.at.toDate() : null }))
   };
 }
 // טיוטה -> שדות למסמך (בלי n/owner/c/st/w)
@@ -36,6 +37,11 @@ export function toDoc(s) {
     fl, fk: fl.map(f => f.id), uq,
     end: s.end ? fs.Timestamp.fromDate(s.end) : null,
     th: { c: s.th, e: s.e }, pub: !!s.pub, cnt: !!s.cnt,
+    bt: s.mode !== "draw" ? [] : s.bt.slice(0, 10).map(b => {
+      const t = Math.max(2, Math.min(10000, Math.floor(+b.t) || 2));
+      if (b.k === "first") return { k: "first", n: Math.max(1, Math.min(1000000, Math.floor(+b.n) || 1)), t };
+      return b.at instanceof Date && !isNaN(b.at) ? { k: "before", at: fs.Timestamp.fromDate(b.at), t } : null;
+    }).filter(Boolean),
     terms: s.terms.trim().slice(0, 2000), img: /^https:\/\/\S+$/.test(s.img.trim()) ? s.img.trim().slice(0, 600) : ""
   };
 }
@@ -45,6 +51,7 @@ export function problems(s) {
   if (!s.pz.some(x => x.n.trim())) p.push(["basics", "הוסיפו לפחות פרס אחד"]);
   if (s.end && s.end <= new Date()) p.push(["rules", "שעת הסיום כבר עברה"]);
   if (s.fl.some(f => f.t === "text" && !f.l.trim())) p.push(["fields", "יש שאלה בלי כותרת"]);
+  if (s.mode === "draw" && s.bt.some(b => b.k === "before" && !(b.at instanceof Date && !isNaN(b.at)))) p.push(["rules", "בבונוס לפי שעה - בחרו שעה"]);
   return p;
 }
 
@@ -106,6 +113,13 @@ export function mountEditor(root, s, { onChange = () => {}, lock = {} } = {}) {
           <button type="button" class="btn sm" data-q="60">שעה</button><button type="button" class="btn sm" data-q="1440">יום</button><button type="button" class="btn sm" data-q="10080">שבוע</button><button type="button" class="btn sm ghost" data-q="0">בלי</button></div></label>
         <label class="switch"><div>הצגת הזוכים לכולם<small>שם פרטי + אות ראשונה של המשפחה</small></div><input type="checkbox" id="ed-pub"><i class="tg"></i></label>
         <label class="switch"><div>מונה משתתפים חי<small>כולם רואים כמה כבר נרשמו</small></div><input type="checkbox" id="ed-cnt"><i class="tg"></i></label>
+        <div id="ed-bt-w" class="mt">
+          <span class="hint">🎁 כרטיסי בונוס אוטומטיים - יותר סיכויים למי שמגיע מוקדם</span>
+          <div id="ed-bt" class="mt"></div>
+          <div class="row"><button type="button" class="btn sm" data-bta="first">+ ⚡ לנרשמים הראשונים</button>
+            <button type="button" class="btn sm" data-bta="before">+ ⏰ למי שנרשם עד שעה</button></div>
+          <p class="hint">כל כרטיס = עוד סיכוי בהגרלה. אם כמה בונוסים מתאימים - מקבלים את הגבוה. אפשר גם לשנות ידנית לכל משתתף בדף הניהול.</p>
+        </div>
         <label class="f mt"><span>תקנון / תנאים (לא חובה - אם תכתבו, המשתתפים יצטרכו לאשר)</span>
           <textarea class="in" id="ed-terms" rows="2" maxlength="2000"></textarea></label>
       </div>`,
@@ -121,6 +135,7 @@ export function mountEditor(root, s, { onChange = () => {}, lock = {} } = {}) {
     $$("[data-mode]", root).forEach(b => b.classList.toggle("on", b.dataset.mode === s.mode));
     $("#ed-k-w", root).classList.toggle("hidden", s.mode !== "nth");
     $("#ed-cap-w", root).classList.toggle("hidden", s.mode !== "draw");
+    $("#ed-bt-w", root).classList.toggle("hidden", s.mode !== "draw");
     paintSum();
   };
   $$("[data-mode]", root).forEach(b => b.onclick = () => { s.mode = b.dataset.mode; paintMode(); ch(); });
@@ -134,6 +149,27 @@ export function mountEditor(root, s, { onChange = () => {}, lock = {} } = {}) {
   bind("#ed-t", "t"); bind("#ed-d", "d"); bind("#ed-img", "img");
   bind("#ed-k", "k", v => +v); bind("#ed-cap", "cap", v => +v);
   bind("#ed-terms", "terms");
+
+  // --- bonus tickets
+  const paintBt = () => {
+    $("#ed-bt", root).innerHTML = s.bt.map((b, i) => `
+      <div class="list-row">
+        ${b.k === "first"
+          ? `<span class="hint" style="white-space:nowrap">⚡ ה-</span><input class="in q" type="number" min="1" data-btn="${i}" value="${b.n}"><span class="hint" style="white-space:nowrap">הראשונים</span>`
+          : `<span class="hint" style="white-space:nowrap">⏰ נרשמו עד</span><input class="in" type="datetime-local" data-btat="${i}" value="${localDT(b.at)}">`}
+        <span class="hint" style="white-space:nowrap">מקבלים</span><input class="in q" type="number" min="2" max="10000" data-btt="${i}" value="${b.t}"><span class="hint">🎟️</span>
+        <button type="button" class="x" data-btx="${i}" aria-label="הסרה">✕</button>
+      </div>`).join("");
+    $$("[data-btn]", root).forEach(el => el.oninput = () => { s.bt[el.dataset.btn].n = +el.value; ch(); });
+    $$("[data-btat]", root).forEach(el => el.oninput = () => { s.bt[el.dataset.btat].at = el.value ? new Date(el.value) : null; ch(); });
+    $$("[data-btt]", root).forEach(el => el.oninput = () => { s.bt[el.dataset.btt].t = +el.value; ch(); });
+    $$("[data-btx]", root).forEach(el => el.onclick = () => { s.bt.splice(+el.dataset.btx, 1); paintBt(); ch(); });
+  };
+  $$("[data-bta]", root).forEach(b => b.onclick = () => {
+    if (s.bt.length >= 10) return;
+    s.bt.push(b.dataset.bta === "first" ? { k: "first", n: 10, t: 3 } : { k: "before", at: new Date(Math.ceil(Date.now() / 36e5) * 36e5 + 36e5), t: 2 });
+    paintBt(); ch();
+  });
 
   const paintPz = () => {
     $("#ed-pz", root).innerHTML = s.pz.map((p, i) => `
@@ -214,7 +250,7 @@ export function mountEditor(root, s, { onChange = () => {}, lock = {} } = {}) {
   const paintTh = () => $$("[data-th]", root).forEach(b => b.classList.toggle("on", b.dataset.th === s.th));
   $$("[data-th]", root).forEach(b => b.onclick = () => { s.th = b.dataset.th; paintTh(); ch(); });
 
-  paintPz(); paintFl(); paintE(); paintTh(); paintMode();
+  paintPz(); paintFl(); paintE(); paintTh(); paintBt(); paintMode();
   return { show(names) { $$("[data-sec]", root).forEach(el => el.classList.toggle("hidden", !names.includes(el.dataset.sec))); } };
 }
 
@@ -237,6 +273,7 @@ export function heroHtml(r, { status = null, left = "" } = {}) {
       ${r.img ? `<img class="prize-img" src="${esc(r.img)}" alt="" onerror="this.remove()">` : ""}
       <div class="prizes">${(fp.length ? fp : [{ n: "הפרס", q: 1 }]).map(p => `<span class="prize">🏆 ${esc(p.n)}${p.q > 1 ? ` <em>×${p.q}</em>` : ""}</span>`).join("")}</div>
       <p class="hint">${m.e} ${rule}${left ? ` · ${left}` : ""}</p>
+      ${liveBonuses(r).map(b => `<div class="bonus">🎁 ${esc(bonusText(b))}${b.k === "first" ? ` · נשארו ${b.n - (r.n || 0)}` : ""}</div>`).join("")}
     </div>`;
 }
 export { prizesLeft };

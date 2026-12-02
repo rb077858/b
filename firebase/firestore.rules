@@ -473,7 +473,7 @@ service cloud.firestore {
     }
     function hgValid(d) {
       return d.keys().hasOnly(['v', 't', 'd', 'mode', 'k', 'pz', 'tot', 'cap', 'fl', 'fk', 'uq', 'end', 'st',
-                               'n', 'w', 'wl', 'dt', 'th', 'pub', 'terms', 'img', 'owner', 'c', 'cnt'])
+                               'n', 'w', 'wl', 'dt', 'th', 'pub', 'terms', 'img', 'owner', 'c', 'cnt', 'bt'])
         && d.keys().hasAll(['t', 'mode', 'k', 'pz', 'tot', 'cap', 'fl', 'fk', 'uq', 'st', 'n', 'w', 'owner', 'c'])
         && hgStr(d.t, 1, 80)
         && hgStr(d.get('d', ''), 0, 1000)
@@ -494,6 +494,8 @@ service cloud.firestore {
         && (!('th' in d) || d.th is map)
         && (!('pub' in d) || d.pub is bool)
         && (!('cnt' in d) || d.cnt is bool)
+        // automatic bonus tickets: up to 10 rules (first N / before a time / ...). Computed on screen from the number and the time
+        && (!('bt' in d) || (d.bt is list && d.bt.size() <= 10))
         && hgStr(d.get('terms', ''), 0, 2000)
         && hgStr(d.get('img', ''), 0, 600)
         && d.owner is string;

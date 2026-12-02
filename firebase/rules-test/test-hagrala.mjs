@@ -169,6 +169,13 @@ await ok('create open raffle 5', create(owner, 'Raffle5th99', raffle({ mode: 'dr
 await no('participant joins with tickets', join(p2, 'p2', 'Raffle5th99', {}, undefined, { t: 9 }));
 await ok('participant joins normally', join(p2, 'p2', 'Raffle5th99', {}));
 
+console.log('--- bonus rules');
+await ok('raffle with bonus rules', create(owner, 'Raffle6th99', raffle({ mode: 'draw', cap: 0, bt: [{ k: 'first', n: 10, t: 5 }, { k: 'before', at: Timestamp.now(), t: 3 }] })));
+await ok('manager edits bonus rules', updateDoc(doc(owner, 'hg_raffles/Raffle6th99'), { bt: [{ k: 'first', n: 3, t: 2 }] }));
+await no('too many bonus rules', updateDoc(doc(owner, 'hg_raffles/Raffle6th99'), { bt: Array(11).fill({ k: 'first', n: 1, t: 2 }) }));
+await no('bonus rules not a list', updateDoc(doc(owner, 'hg_raffles/Raffle6th99'), { bt: 'x' }));
+await no('stranger edits bonus rules', updateDoc(doc(evil, 'hg_raffles/Raffle6th99'), { bt: [] }));
+
 console.log('--- מחיקה');
 await no('stranger deletes', deleteDoc(doc(evil, `hg_raffles/${R2}`)));
 await ok('delete entry', deleteDoc(doc(owner, `hg_raffles/${R2}/e/p1`)));
