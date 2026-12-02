@@ -541,7 +541,13 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n'])
           && request.resource.data.n == resource.data.n + 1
           && !exists(/databases/$(database)/documents/hg_raffles/$(rid)/e/$(request.auth.uid))
-          && getAfter(/databases/$(database)/documents/hg_raffles/$(rid)/e/$(request.auth.uid)).data.no == request.resource.data.n);
+          && getAfter(/databases/$(database)/documents/hg_raffles/$(rid)/e/$(request.auth.uid)).data.no == request.resource.data.n)
+        // the organizer adds a participant manually: raises the counter by one together with an entry e/m<number>
+        || (hgMgr(rid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n'])
+          && request.resource.data.n == resource.data.n + 1
+          && !exists(/databases/$(database)/documents/hg_raffles/$(rid)/e/$('m' + string(request.resource.data.n)))
+          && getAfter(/databases/$(database)/documents/hg_raffles/$(rid)/e/$('m' + string(request.resource.data.n))).data.no == request.resource.data.n);
       allow delete: if hgMgr(rid);
 
       match /mg/{uid} {
@@ -571,8 +577,24 @@ service cloud.firestore {
                   && request.resource.data.uk == request.resource.data.f[hgR(rid).uq]
                   && getAfter(/databases/$(database)/documents/hg_raffles/$(rid)/u/$(request.resource.data.uk)).data.uid == request.auth.uid));
         // המנהל יכול לפסול / להחזיר משתתף
+        // the organizer adds manually (even when closed / full). id = m<number>
+        allow create: if hgMgr(rid)
+          && uid == 'm' + string(request.resource.data.no)
+          && request.resource.data.keys().hasOnly(['no', 'at', 'f', 'code', 'uk', 'man'])
+          && request.resource.data.man == true
+          && request.resource.data.at == request.time
+          && request.resource.data.no == hgR(rid).n + 1
+          && getAfter(/databases/$(database)/documents/hg_raffles/$(rid)).data.n == request.resource.data.no
+          && request.resource.data.f is map
+          && request.resource.data.f.keys().hasOnly(hgR(rid).fk)
+          && hgStr(request.resource.data.code, 6, 6)
+          && (hgR(rid).uq == '' || request.resource.data.uk == request.resource.data.f[hgR(rid).uq]);
+        // the organizer disqualifies / reinstates / edits details (number, time and code stay fixed)
         allow update: if hgMgr(rid)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x']);
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x', 'f', 'uk', 'ed'])
+          && request.resource.data.f is map
+          && request.resource.data.f.keys().hasOnly(hgR(rid).fk)
+          && (hgR(rid).uq == '' || request.resource.data.get('uk', '') == request.resource.data.f.get(hgR(rid).uq, ''));
         allow delete: if hgMgr(rid);
       }
 
@@ -584,6 +606,11 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid
           && val.size() >= 1 && val.size() <= 200
           && getAfter(/databases/$(database)/documents/hg_raffles/$(rid)/e/$(request.auth.uid)).data.uk == val;
+        // the organizer: when adding / editing a participant. uid = the entry's id
+        allow create: if hgMgr(rid)
+          && request.resource.data.keys().hasOnly(['uid'])
+          && request.resource.data.uid is string
+          && getAfter(/databases/$(database)/documents/hg_raffles/$(rid)/e/$(request.resource.data.uid)).data.uk == val;
         allow delete: if hgMgr(rid);
       }
     }

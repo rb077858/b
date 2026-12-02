@@ -113,6 +113,50 @@ await no('join after end', join(p1, 'p1', R3, {}));
 await ok('close', updateDoc(doc(owner, `hg_raffles/${R2}`), { st: 'closed' }));
 await no('join closed', join(p3, 'p3', R2, {}));
 
+console.log('--- the organizer adds and edits manually');
+const R4 = 'Raffle4th99';
+await ok('create raffle 4', create(owner, R4, raffle({ mode: 'draw', cap: 0 })));
+const madd = (db, id, f, uk, over = {}) => runTransaction(db, async tx => {
+  const r = await tx.get(doc(db, `hg_raffles/${id}`));
+  const no = r.data().n + 1, eid = 'm' + no;
+  tx.update(r.ref, { n: no });
+  tx.set(doc(db, `hg_raffles/${id}/e/${eid}`), { no, at: serverTimestamp(), f, code: 'MAN123', uk, man: true, ...over });
+  tx.set(doc(db, `hg_raffles/${id}/u/${uk}`), { uid: eid });
+});
+await ok('participant joins', join(p1, 'p1', R4, { name: 'דני', phone: '0501111111' }, '0501111111'));
+await no('stranger adds manually', madd(evil, R4, { name: 'x', phone: '0509999999' }, '0509999999'));
+await ok('organizer adds manually', madd(owner, R4, { name: 'סבתא', phone: '0507777777' }, '0507777777'));
+await no('manual dup phone', madd(owner, R4, { name: 'שוב', phone: '0501111111' }, '0501111111'));
+await no('manual wrong id', runTransaction(owner, async tx => {
+  const r = await tx.get(doc(owner, `hg_raffles/${R4}`));
+  tx.update(r.ref, { n: r.data().n + 1 });
+  tx.set(doc(owner, `hg_raffles/${R4}/e/whatever`), { no: r.data().n + 1, at: serverTimestamp(), f: {}, code: 'MAN123', man: true });
+}));
+await no('manual unknown field', madd(owner, R4, { name: 'x', phone: '0508888888', evil: 1 }, '0508888888'));
+const r4 = (await getDoc(doc(anon, `hg_raffles/${R4}`))).data();
+await T('counter is 2 after manual', r4.n === 2 ? Promise.resolve() : Promise.reject(new Error('n=' + r4.n)));
+await ok('organizer adds when closed', (async () => { await updateDoc(doc(owner, `hg_raffles/${R4}`), { st: 'closed' }); await madd(owner, R4, { name: 'מאוחר', phone: '0506666666' }, '0506666666'); })());
+await ok('organizer edits name', updateDoc(doc(owner, `hg_raffles/${R4}/e/p1`), { f: { name: 'דניאל', phone: '0501111111' }, ed: serverTimestamp() }));
+await ok('organizer edits phone (move unique doc)', (async () => {
+  const b = writeBatch(owner);
+  b.update(doc(owner, `hg_raffles/${R4}/e/p1`), { f: { name: 'דניאל', phone: '0505555555' }, uk: '0505555555' });
+  b.delete(doc(owner, `hg_raffles/${R4}/u/0501111111`));
+  b.set(doc(owner, `hg_raffles/${R4}/u/0505555555`), { uid: 'p1' });
+  await b.commit();
+})());
+await no('edit to a taken phone', (async () => {
+  const b = writeBatch(owner);
+  b.update(doc(owner, `hg_raffles/${R4}/e/p1`), { f: { name: 'דניאל', phone: '0507777777' }, uk: '0507777777' });
+  b.set(doc(owner, `hg_raffles/${R4}/u/0507777777`), { uid: 'p1' });
+  await b.commit();
+})());
+await no('edit uk mismatch', updateDoc(doc(owner, `hg_raffles/${R4}/e/p1`), { f: { name: 'x', phone: '0504444444' } }));
+await no('edit number', updateDoc(doc(owner, `hg_raffles/${R4}/e/p1`), { no: 99 }));
+await no('edit code', updateDoc(doc(owner, `hg_raffles/${R4}/e/p1`), { code: 'ZZZZZZ' }));
+await no('stranger edits', updateDoc(doc(evil, `hg_raffles/${R4}/e/p1`), { f: { name: 'x', phone: '0505555555' } }));
+await no('participant edits self', updateDoc(doc(p1, `hg_raffles/${R4}/e/p1`), { f: { name: 'x', phone: '0505555555' } }));
+await ok('organizer deletes manual entry', deleteDoc(doc(owner, `hg_raffles/${R4}/e/m2`)));
+
 console.log('--- מחיקה');
 await no('stranger deletes', deleteDoc(doc(evil, `hg_raffles/${R2}`)));
 await ok('delete entry', deleteDoc(doc(owner, `hg_raffles/${R2}/e/p1`)));

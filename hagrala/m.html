@@ -28,10 +28,24 @@
     <div class="row mt"><button class="btn primary" id="ed-save">שמירה</button><button class="btn ghost" id="ed-cancel">ביטול</button></div>
   </div></div>
 
+  <div class="modal hidden" id="pm"><div class="card" style="max-width:520px">
+    <div class="row spread mb"><h2 id="pm-title"></h2><button class="x" id="pm-close" aria-label="סגירה">✕</button></div>
+    <div id="pm-form"></div>
+    <p class="err-t" id="pm-err"></p>
+    <div class="row mt spread" id="pm-actions"><div class="row"><button class="btn primary" id="pm-save"></button><button class="btn ghost" id="pm-cancel">ביטול</button></div>
+      <button class="btn danger sm" id="pm-del">🗑 מחיקה</button></div>
+    <div id="pm-ticket" class="hidden center">
+      <img id="pm-img" alt="כרטיס ההגרלה" style="width:100%;max-width:360px;border-radius:18px;box-shadow:0 20px 50px -20px #000">
+      <div class="row mt" style="justify-content:center"><button class="btn primary" id="pm-dl">⬇️ הורדת התמונה</button>
+        <button class="btn" id="pm-share">📤 שיתוף</button><button class="btn" id="pm-copy">📋 העתקה</button></div>
+      <div class="row mt" style="justify-content:center"><button class="btn ghost" id="pm-more">➕ להוסיף עוד משתתף</button></div>
+    </div>
+  </div></div>
+
   <script type="module">
     import { $, $$, esc, bgBlobs, applyTheme, ensureAuth, db, fs, randInt, toast, copy, confetti, spinReel, qrSvg,
              rememberRaffle, forgetRaffle, joinUrl, manageUrl, MODES, flatPrizes, prizeOf, prizesLeft, statusOf, isEnded,
-             fmtLeft, fmtTime, entryLabel } from "./common.js";
+             fmtLeft, fmtTime, entryLabel, rid, FIELD_TYPES, normField, checkField, THEMES } from "./common.js";
     import { mountEditor, fromDoc, toDoc, problems, heroHtml } from "./editor.js";
 
     bgBlobs();
@@ -122,8 +136,9 @@
         <div class="card" id="entries-card">
           <div class="row spread"><h2>👥 המשתתפים</h2>
             <div class="row"><input class="in" id="search" placeholder="חיפוש..." style="width:180px;padding:9px 13px" value="${esc(search)}">
+            <button class="btn sm primary" id="add">➕ הוספת משתתף</button>
             <button class="btn sm" id="csv">⬇️ אקסל (CSV)</button></div></div>
-          <p class="sub">מתעדכן בזמן אמת. לחיצה על 🚫 פוסלת משתתף (לא ישתתף בהגרלה).</p>
+          <p class="sub">מתעדכן בזמן אמת. ✏️ עריכה · 🚫 פסילה (לא ישתתף בהגרלה) · 🎟️ תמונת כרטיס (למי שנוסף ידנית).</p>
           <div class="table-wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
         </div>
 
@@ -142,6 +157,7 @@
       $("#edit").onclick = openEditor;
       $("#del").onclick = del;
       $("#csv").onclick = csv;
+      $("#add").onclick = () => openPm(null);
       $("#search").oninput = e => { search = e.target.value; renderEntries(); };
       if (r.mode === "draw") bindDraw();
       renderStats(); renderEntries();
@@ -172,12 +188,14 @@
       tb.innerHTML = list.length ? list.map(e => {
         const w = winOf(e);
         return `<tr class="${w ? "won" : ""} ${e.x ? "dq" : ""}">
-          <td><b>${e.no}</b></td><td class="hint">${fmtTime(e.at)}</td>
+          <td><b>${e.no}</b>${e.man ? ' <span class="hint" title="נוסף ידנית">✋</span>' : ""}</td><td class="hint">${fmtTime(e.at)}</td>
           ${r.fl.map(f => `<td${["phone", "email"].includes(f.t) ? ' class="mono"' : ""}>${f.t === "phone" && e.f?.[f.id] ? `<a href="tel:${esc(e.f[f.id])}">${esc(e.f[f.id])}</a>` : esc(e.f?.[f.id] || "")}</td>`).join("")}
           <td class="mono">${esc(e.code)}</td>
           <td>${w ? `<span class="tag">🏆 ${esc(w.prize)}</span>` : ""}</td>
-          <td><button class="btn sm ghost" data-dq="${e.uid}" title="${e.x ? "החזרה" : "פסילה"}">${e.x ? "↩️" : "🚫"}</button></td></tr>`;
+          <td><button class="btn sm ghost" data-ed="${e.uid}" title="עריכה">✏️</button>${e.man ? `<button class="btn sm ghost" data-tk="${e.uid}" title="תמונת כרטיס">🎟️</button>` : ""}<button class="btn sm ghost" data-dq="${e.uid}" title="${e.x ? "החזרה" : "פסילה"}">${e.x ? "↩️" : "🚫"}</button></td></tr>`;
       }).join("") : `<tr><td colspan="${r.fl.length + 5}" class="center hint" style="padding:30px">${entries.length ? "אין תוצאות" : "עוד אין משתתפים. שלחו את הקישור! 🚀"}</td></tr>`;
+      $$("[data-ed]").forEach(b => b.onclick = () => openPm(entries.find(x => x.uid === b.dataset.ed)));
+      $$("[data-tk]").forEach(b => b.onclick = () => { const e = entries.find(x => x.uid === b.dataset.tk); openPm(e); showTicket(e); });
       $$("[data-dq]").forEach(b => b.onclick = () => {
         const e = entries.find(x => x.uid === b.dataset.dq);
         fs.updateDoc(fs.doc(db, "hg_raffles", id, "e", e.uid), { x: !e.x }).catch(err);
@@ -296,6 +314,192 @@
       catch (e) { err(e); }
       $("#ed-save").disabled = false;
     };
+
+    // ------------------------------------------------------------------
+    //  Adding / editing a participant manually
+    let pmEntry = null, pmBusy = false, tkBlob = null, tkEntry = null;
+    function openPm(e) {
+      pmEntry = e;
+      $("#pm-title").textContent = e ? `משתתף #${e.no}` : "➕ משתתף חדש";
+      $("#pm-save").textContent = e ? "שמירה" : "✨ יצירה + כרטיס";
+      $("#pm-del").classList.toggle("hidden", !e);
+      $("#pm-err").textContent = "";
+      $("#pm-form").innerHTML = r.fl.length ? r.fl.map(f => {
+        const ft = FIELD_TYPES[f.t] || FIELD_TYPES.text, req = f.id === r.uq;
+        return `<label class="f"><span>${esc(f.l)}${req ? " (חובה - מונע כפילויות)" : ""}</span>
+          <input class="in" data-pf="${f.id}" type="${ft.it}" placeholder="${ft.ph}" ${["phone", "email"].includes(f.t) ? 'dir="ltr"' : ""} maxlength="200" value="${esc(e?.f?.[f.id] || "")}">
+          <div class="err-t" data-perr="${f.id}"></div></label>`;
+      }).join("") : '<p class="sub">אין שדות בהגרלה הזו - המשתתף יקבל מספר כרטיס וקוד.</p>';
+      $("#pm-form").classList.remove("hidden");
+      $("#pm-actions").classList.remove("hidden");
+      $("#pm-ticket").classList.add("hidden");
+      $("#pm").classList.remove("hidden");
+      document.body.style.overflow = "hidden";
+      setTimeout(() => $("[data-pf]")?.focus(), 50);
+    }
+    const closePm = () => { $("#pm").classList.add("hidden"); document.body.style.overflow = ""; };
+    $("#pm-close").onclick = $("#pm-cancel").onclick = closePm;
+    $("#pm").onclick = e => { if (e.target.id === "pm") closePm(); };
+    $("#pm-more").onclick = () => openPm(null);
+    $("#pm-form").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("#pm-save").click(); } });
+
+    // The organizer can leave fields empty, except the field that blocks duplicates
+    function readPm() {
+      const f = {};
+      let bad = false;
+      for (const fd of r.fl) {
+        const el = $(`[data-pf="${fd.id}"]`);
+        const v = normField(fd, el.value);
+        const e = checkField({ ...fd, r: fd.id === r.uq }, v);
+        $(`[data-perr="${fd.id}"]`).textContent = e;
+        el.classList.toggle("err", !!e);
+        if (e) bad = true;
+        if (v) f[fd.id] = v;
+      }
+      return bad ? null : f;
+    }
+    const dupMsg = () => `כבר יש משתתף עם ה${(r.fl.find(x => x.id === r.uq)?.l || "").replace(/^ה/, "")} הזה`;
+
+    $("#pm-save").onclick = async () => {
+      if (pmBusy) return;
+      const f = readPm();
+      if (!f) return;
+      pmBusy = true; $("#pm-save").disabled = true;
+      try {
+        if (pmEntry) await editEntry(pmEntry, f);
+        else {
+          const e = await addEntry(f);
+          showTicket(e);
+          pmBusy = false; $("#pm-save").disabled = false;
+          return;
+        }
+        toast("נשמר ✓");
+        closePm();
+      } catch (x) {
+        console.warn(x);
+        $("#pm-err").textContent = r.uq && x.code === "permission-denied" ? dupMsg() : "לא הצלחנו לשמור 😕";
+      }
+      pmBusy = false; $("#pm-save").disabled = false;
+    };
+
+    async function addEntry(f) {
+      const code = rid(6, "ABCDEFGHJKLMNPQRSTUVWXYZ23456789");
+      return fs.runTransaction(db, async tx => {
+        const cur = (await tx.get(rref)).data();
+        const no = cur.n + 1, eid = "m" + no;
+        const e = { no, at: fs.serverTimestamp(), f, code, man: true };
+        if (cur.uq) { e.uk = f[cur.uq]; tx.set(fs.doc(db, "hg_raffles", id, "u", e.uk), { uid: eid }); }
+        tx.update(rref, { n: no });
+        tx.set(fs.doc(db, "hg_raffles", id, "e", eid), e);
+        return { ...e, uid: eid, at: null };
+      });
+    }
+    async function editEntry(e, f) {
+      const b = fs.writeBatch(db);
+      const upd = { f, ed: fs.serverTimestamp() };
+      const nuk = r.uq ? f[r.uq] : "";
+      if (r.uq && nuk !== e.uk) {
+        upd.uk = nuk;
+        if (e.uk) b.delete(fs.doc(db, "hg_raffles", id, "u", e.uk));
+        b.set(fs.doc(db, "hg_raffles", id, "u", nuk), { uid: e.uid });
+      }
+      b.update(fs.doc(db, "hg_raffles", id, "e", e.uid), upd);
+      await b.commit();
+    }
+    $("#pm-del").onclick = async () => {
+      const e = pmEntry;
+      if (!e || !confirm(`למחוק את משתתף #${e.no}? המספר שלו לא יחזור לשימוש.`)) return;
+      try {
+        const b = fs.writeBatch(db);
+        b.delete(fs.doc(db, "hg_raffles", id, "e", e.uid));
+        if (e.uk) b.delete(fs.doc(db, "hg_raffles", id, "u", e.uk));
+        await b.commit();
+        toast("נמחק"); closePm();
+      } catch (x) { err(x); }
+    };
+
+    // ------------------------------------------------------------------
+    //  Ticket image (PNG) - drawn on a canvas
+    async function showTicket(e) {
+      tkEntry = e; tkBlob = null;
+      $("#pm-title").textContent = `🎟️ הכרטיס של #${e.no}`;
+      $("#pm-form").classList.add("hidden");
+      $("#pm-actions").classList.add("hidden");
+      $("#pm-err").textContent = "";
+      $("#pm-ticket").classList.remove("hidden");
+      $("#pm-share").classList.toggle("hidden", !navigator.canShare);
+      $("#pm-copy").classList.toggle("hidden", !window.ClipboardItem);
+      $("#pm-img").removeAttribute("src");
+      tkBlob = await ticketPng(e);
+      $("#pm-img").src = URL.createObjectURL(tkBlob);
+    }
+    const tkName = () => `כרטיס ${tkEntry.no} - ${r.t}`.replace(/[\\/:*?"<>|]/g, "") + ".png";
+    $("#pm-dl").onclick = () => {
+      if (!tkBlob) return;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(tkBlob); a.download = tkName();
+      document.body.append(a); a.click(); a.remove();
+    };
+    $("#pm-share").onclick = async () => {
+      if (!tkBlob) return;
+      const file = new File([tkBlob], tkName(), { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] })) navigator.share({ files: [file], title: r.t }).catch(() => {});
+      else $("#pm-dl").click();
+    };
+    $("#pm-copy").onclick = async () => {
+      try { await navigator.clipboard.write([new ClipboardItem({ "image/png": tkBlob })]); toast("התמונה הועתקה ✓ אפשר להדביק בווטסאפ"); }
+      catch { toast("הדפדפן לא מאפשר להעתיק תמונה - הורידו אותה"); }
+    };
+
+    async function ticketPng(e) {
+      await Promise.all(['400 60px "Secular One"', '600 40px "Rubik"', '400 30px "Rubik"'].map(f => document.fonts.load(f, "אבג").catch(() => {})));
+      const W = 1080, H = 1350, th = THEMES[r.th?.c] || THEMES.party;
+      const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+      const c = cv.getContext("2d");
+      c.direction = "rtl"; c.textAlign = "center"; c.textBaseline = "middle";
+      // background
+      c.fillStyle = "#0b0714"; c.fillRect(0, 0, W, H);
+      const blob = (x, y, rad, col) => { const g = c.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, col + "cc"); g.addColorStop(1, col + "00"); c.fillStyle = g; c.fillRect(0, 0, W, H); };
+      blob(W * .9, 0, 800, th.a); blob(0, H, 900, th.b); blob(W * .5, H * .5, 400, th.c + "");
+      // the ticket
+      const x = 90, y = 150, w = W - 180, h = H - 300, R = 56, notchY = y + h * .68;
+      // the ticket on a separate layer, with notches cut out (so the background shows through)
+      const tk = document.createElement("canvas"); tk.width = W; tk.height = H;
+      const t = tk.getContext("2d");
+      const won = prizeOf(r, e.no);
+      const g = t.createLinearGradient(x, y, x + w, y + h);
+      if (won) { g.addColorStop(0, "#ffcf33"); g.addColorStop(.5, "#ff7a00"); g.addColorStop(1, "#ff2e8b"); }
+      else { g.addColorStop(0, th.a); g.addColorStop(1, th.b); }
+      t.fillStyle = g; t.beginPath(); t.roundRect(x, y, w, h, R); t.fill();
+      t.globalCompositeOperation = "destination-out";
+      t.beginPath(); t.arc(x, notchY, 44, 0, Math.PI * 2); t.arc(x + w, notchY, 44, 0, Math.PI * 2); t.fill();
+      c.save(); c.shadowColor = "rgba(0,0,0,.55)"; c.shadowBlur = 80; c.shadowOffsetY = 30;
+      c.drawImage(tk, 0, 0); c.restore();
+      // tear line
+      c.save(); c.setLineDash([18, 16]); c.lineWidth = 4; c.strokeStyle = "rgba(255,255,255,.45)";
+      c.beginPath(); c.moveTo(x + 70, notchY); c.lineTo(x + w - 70, notchY); c.stroke(); c.restore();
+      const fit = (t, font, size, max) => { let s = size; do c.font = `${font.replace("SZ", s)}`; while (c.measureText(t).width > max && (s -= 4) > 20); };
+      c.fillStyle = "#fff";
+      c.font = '150px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+      c.fillText(r.th?.e || "🎁", W / 2, y + 140);
+      fit(r.t, '400 SZpx "Secular One"', 64, w - 120); c.fillText(r.t, W / 2, y + 290);
+      c.globalAlpha = .8; c.font = '500 34px "Rubik"';
+      c.fillText(won ? `🏆 זכייה: ${won.prize}` : r.mode === "draw" ? (r.st === "drawn" ? "ההגרלה התקיימה" : "כרטיס להגרלה") : "כרטיס כניסה", W / 2, y + 370);
+      c.globalAlpha = 1;
+      c.font = '400 200px "Secular One"'; c.fillText(`#${e.no}`, W / 2, y + 520);
+      const nf = r.fl.find(f => f.t === "name"), nm = (nf && e.f?.[nf.id]) || "";
+      if (nm) { fit(nm, '600 SZpx "Rubik"', 54, w - 140); c.fillText(nm, W / 2, y + 640); }
+      // code
+      c.font = '700 64px ui-monospace, "Courier New", monospace';
+      const code = e.code.split("").join(" "), cw = c.measureText(code).width + 80;
+      c.fillStyle = "rgba(0,0,0,.3)"; c.beginPath(); c.roundRect(W / 2 - cw / 2, notchY + 90, cw, 110, 28); c.fill();
+      c.fillStyle = "#fff"; c.direction = "ltr"; c.fillText(code, W / 2, notchY + 147); c.direction = "rtl";
+      c.globalAlpha = .75; c.font = '400 30px "Rubik"';
+      c.fillText("קוד אישי - הציגו אותו למארגנים", W / 2, notchY + 250);
+      c.globalAlpha = .55; c.font = '400 26px "Rubik"';
+      c.fillText(new URL(joinUrl(id)).host + " · הגרלה", W / 2, H - 80);
+      return new Promise(res => cv.toBlob(res, "image/png"));
+    }
 
     // ------------------------------------------------------------------
     async function del() {
