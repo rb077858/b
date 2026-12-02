@@ -19,7 +19,7 @@
 |---|---|
 | `index.html` | Home page + creation wizard (4 steps with a live preview, or "Create now ⚡" sooner) + "My raffles" (saved in the browser) |
 | `r.html?i=<id>` | Participant page: form, ticket number + code, instant or live result |
-| `m.html?i=<id>#<key>` | Management: link + QR code + full-screen QR, live participant table, CSV export, disqualify, draw / redraw / replace a winner, edit, close/open, delete. **Manual participant add** (even when sign-up is closed / full), **editing participant details**, and a **ticket image (PNG)** for manually added participants: download / share / copy |
+| `m.html?i=<id>#<key>` | Management: link + QR code + full-screen QR, live participant table, CSV export, disqualify, draw / redraw / replace a winner, edit, close/open, delete. **Manual participant add** (even when sign-up is closed / full), **editing participant details**, and a **ticket image (PNG)** for every participant: download / share / copy |
 
 ## Security (Firestore rules, `hg_*` collections)
 - Every device signs in **anonymously** (no sign-up). The management key is in the link after `#`, so it is never sent to the server in the URL.

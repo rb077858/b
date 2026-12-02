@@ -138,7 +138,7 @@
             <div class="row"><input class="in" id="search" placeholder="חיפוש..." style="width:180px;padding:9px 13px" value="${esc(search)}">
             <button class="btn sm primary" id="add">➕ הוספת משתתף</button>
             <button class="btn sm" id="csv">⬇️ אקסל (CSV)</button></div></div>
-          <p class="sub">מתעדכן בזמן אמת. ✏️ עריכה · 🚫 פסילה (לא ישתתף בהגרלה) · 🎟️ תמונת כרטיס (למי שנוסף ידנית).</p>
+          <p class="sub">מתעדכן בזמן אמת. ✏️ עריכה · 🚫 פסילה (לא ישתתף בהגרלה) · 🎟️ תמונת כרטיס לשיתוף.</p>
           <div class="table-wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
         </div>
 
@@ -192,7 +192,7 @@
           ${r.fl.map(f => `<td${["phone", "email"].includes(f.t) ? ' class="mono"' : ""}>${f.t === "phone" && e.f?.[f.id] ? `<a href="tel:${esc(e.f[f.id])}">${esc(e.f[f.id])}</a>` : esc(e.f?.[f.id] || "")}</td>`).join("")}
           <td class="mono">${esc(e.code)}</td>
           <td>${w ? `<span class="tag">🏆 ${esc(w.prize)}</span>` : ""}</td>
-          <td><button class="btn sm ghost" data-ed="${e.uid}" title="עריכה">✏️</button>${e.man ? `<button class="btn sm ghost" data-tk="${e.uid}" title="תמונת כרטיס">🎟️</button>` : ""}<button class="btn sm ghost" data-dq="${e.uid}" title="${e.x ? "החזרה" : "פסילה"}">${e.x ? "↩️" : "🚫"}</button></td></tr>`;
+          <td><button class="btn sm ghost" data-ed="${e.uid}" title="עריכה">✏️</button><button class="btn sm ghost" data-tk="${e.uid}" title="תמונת כרטיס">🎟️</button><button class="btn sm ghost" data-dq="${e.uid}" title="${e.x ? "החזרה" : "פסילה"}">${e.x ? "↩️" : "🚫"}</button></td></tr>`;
       }).join("") : `<tr><td colspan="${r.fl.length + 5}" class="center hint" style="padding:30px">${entries.length ? "אין תוצאות" : "עוד אין משתתפים. שלחו את הקישור! 🚀"}</td></tr>`;
       $$("[data-ed]").forEach(b => b.onclick = () => openPm(entries.find(x => x.uid === b.dataset.ed)));
       $$("[data-tk]").forEach(b => b.onclick = () => { const e = entries.find(x => x.uid === b.dataset.tk); openPm(e); showTicket(e); });
