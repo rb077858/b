@@ -211,6 +211,10 @@ th { color: var(--mute); font-weight: 500; position: sticky; top: 0; background:
 tr.won td { background: color-mix(in srgb, var(--c) 10%, transparent); }
 tr.dq td { opacity: .4; text-decoration: line-through; }
 td .tag { font-size: 12px; padding: 2px 8px; border-radius: 8px; background: var(--grad); }
+.tix { display: inline-flex; align-items: center; gap: 6px; }
+.tix .x { width: 30px; height: 30px; font-size: 16px; border-radius: 9px; color: var(--ink); }
+.tix .x:disabled { opacity: .3; cursor: default; }
+.tix b { min-width: 22px; text-align: center; }
 td.mono { font-family: ui-monospace, monospace; direction: ltr; }
 
 /* דף הבית */

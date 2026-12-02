@@ -50,12 +50,14 @@
         if (r.st !== "drawn") revealed = null;
         render();
       }, () => fail("אין גישה להגרלה"));
-      try {
-        const e = await fs.getDoc(fs.doc(db, "hg_raffles", id, "e", uid));
-        me = e.exists() ? e.data() : null;
-      } catch { me = null; }
-      loadedMe = true;
-      render();
+      // my entry, live (the organizer may add tickets for me)
+      fs.onSnapshot(fs.doc(db, "hg_raffles", id, "e", uid), e => {
+        const prev = loadedMe ? me : null;
+        me = e.exists() ? e.data() : (joining ? me : null);
+        loadedMe = true;
+        render();
+        if (prev && me && (me.t || 1) > (prev.t || 1) && r?.mode === "draw") toast(`🎟️ קיבלת עוד כרטיסים! עכשיו יש לך ${me.t}`, 4000);
+      }, () => { loadedMe = true; render(); });
     }
 
     function leftText() {
@@ -154,6 +156,7 @@
           return no;
         });
         me = { no, f, code };
+        joining = false;
         draft = {};
         render();
       } catch (e) {
@@ -193,6 +196,7 @@
         <div class="hint" style="color:#fffc">את/ה בפנים! 🎉 מספר הכרטיס</div>
         <div class="no">#${me.no}</div>
         ${code}
+        ${(me.t || 1) > 1 ? `<div class="mt"><span class="pill">🎟️ ${me.t} כרטיסים בהגרלה - יותר סיכויים!</span></div>` : ""}
         <p style="margin:14px 0 0">${r.end && !isEnded(r) ? "ההגרלה אחרי סגירת ההרשמה." : "מחכים שהמארגנים יגרילו."} תשאירו את הדף פתוח - ההגרלה בשידור חי כאן 📺</p>
       </div>`;
     }

@@ -157,6 +157,18 @@ await no('stranger edits', updateDoc(doc(evil, `hg_raffles/${R4}/e/p1`), { f: { 
 await no('participant edits self', updateDoc(doc(p1, `hg_raffles/${R4}/e/p1`), { f: { name: 'x', phone: '0505555555' } }));
 await ok('organizer deletes manual entry', deleteDoc(doc(owner, `hg_raffles/${R4}/e/m2`)));
 
+console.log('--- tickets');
+await ok('organizer sets 5 tickets', updateDoc(doc(owner, `hg_raffles/${R4}/e/p1`), { t: 5 }));
+await ok('organizer lowers to 1', updateDoc(doc(owner, `hg_raffles/${R4}/e/p1`), { t: 1 }));
+await no('zero tickets', updateDoc(doc(owner, `hg_raffles/${R4}/e/p1`), { t: 0 }));
+await no('fraction', updateDoc(doc(owner, `hg_raffles/${R4}/e/p1`), { t: 2.5 }));
+await no('too many', updateDoc(doc(owner, `hg_raffles/${R4}/e/p1`), { t: 100000 }));
+await no('participant sets own tickets', updateDoc(doc(p1, `hg_raffles/${R4}/e/p1`), { t: 50 }));
+await ok('manual add with 3 tickets', madd(owner, R4, { name: 'שלושה', phone: '0503030303' }, '0503030303', { t: 3 }));
+await ok('create open raffle 5', create(owner, 'Raffle5th99', raffle({ mode: 'draw', cap: 0, uq: '', fl: [], fk: [] })));
+await no('participant joins with tickets', join(p2, 'p2', 'Raffle5th99', {}, undefined, { t: 9 }));
+await ok('participant joins normally', join(p2, 'p2', 'Raffle5th99', {}));
+
 console.log('--- מחיקה');
 await no('stranger deletes', deleteDoc(doc(evil, `hg_raffles/${R2}`)));
 await ok('delete entry', deleteDoc(doc(owner, `hg_raffles/${R2}/e/p1`)));

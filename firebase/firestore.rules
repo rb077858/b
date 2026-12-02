@@ -498,6 +498,10 @@ service cloud.firestore {
         && hgStr(d.get('img', ''), 0, 600)
         && d.owner is string;
     }
+    // number of tickets (chances in the draw). Only the organizer sets it; default 1
+    function hgTickets(e) {
+      return !('t' in e) || (e.t is int && e.t >= 1 && e.t <= 10000);
+    }
     // אפשר להצטרף: פתוח, לא עבר הזמן, ולא הגיע לתקרה
     function hgOpen(r) {
       return r.st == 'open'
@@ -580,8 +584,9 @@ service cloud.firestore {
         // the organizer adds manually (even when closed / full). id = m<number>
         allow create: if hgMgr(rid)
           && uid == 'm' + string(request.resource.data.no)
-          && request.resource.data.keys().hasOnly(['no', 'at', 'f', 'code', 'uk', 'man'])
+          && request.resource.data.keys().hasOnly(['no', 'at', 'f', 'code', 'uk', 'man', 't'])
           && request.resource.data.man == true
+          && hgTickets(request.resource.data)
           && request.resource.data.at == request.time
           && request.resource.data.no == hgR(rid).n + 1
           && getAfter(/databases/$(database)/documents/hg_raffles/$(rid)).data.n == request.resource.data.no
@@ -591,7 +596,8 @@ service cloud.firestore {
           && (hgR(rid).uq == '' || request.resource.data.uk == request.resource.data.f[hgR(rid).uq]);
         // the organizer disqualifies / reinstates / edits details (number, time and code stay fixed)
         allow update: if hgMgr(rid)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x', 'f', 'uk', 'ed'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x', 'f', 'uk', 'ed', 't'])
+          && hgTickets(request.resource.data)
           && request.resource.data.f is map
           && request.resource.data.f.keys().hasOnly(hgR(rid).fk)
           && (hgR(rid).uq == '' || request.resource.data.get('uk', '') == request.resource.data.f.get(hgR(rid).uq, ''));

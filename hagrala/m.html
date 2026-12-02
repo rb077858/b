@@ -163,6 +163,15 @@
       renderStats(); renderEntries();
     }
     const err = e => { console.warn(e); toast("לא הצלחנו לשמור 😕"); };
+    // tickets: chances in the draw (only in "draw among everyone" mode). default 1
+    const tix = e => e.t || 1;
+    const hasTix = () => r.mode === "draw";
+    const totalTix = () => entries.filter(e => !e.x).reduce((a, e) => a + tix(e), 0);
+    function pickWeighted(list) {
+      let k = randInt(list.reduce((a, e) => a + tix(e), 0));
+      for (const e of list) { k -= tix(e); if (k < 0) return e; }
+      return list[list.length - 1];
+    }
 
     function renderStats() {
       const el = $("#stats");
@@ -173,6 +182,7 @@
       else out.push(`<div class="stat"><b>${prizesLeft(r)}</b><span>פרסים נשארו</span></div>`);
       if (r.end && statusOf(r).k === "open") out.push(`<div class="stat"><b id="left">${fmtLeft(r.end.toMillis() - Date.now())}</b><span>עד הסגירה</span></div>`);
       if (valid !== r.n && entries.length) out.push(`<div class="stat"><b>${valid}</b><span>כשרים להגרלה</span></div>`);
+      if (hasTix() && totalTix() !== valid) out.push(`<div class="stat"><b>${totalTix()}</b><span>🎟️ כרטיסים בהגרלה</span></div>`);
       el.innerHTML = out.join("");
     }
 
@@ -182,7 +192,7 @@
     function renderEntries() {
       const tb = $("#tbody");
       if (!tb || !r) return;
-      $("#thead").innerHTML = `<tr><th>#</th><th>מתי</th>${r.fl.map(f => `<th>${esc(f.l)}</th>`).join("")}<th>קוד</th><th>פרס</th><th></th></tr>`;
+      $("#thead").innerHTML = `<tr><th>#</th><th>מתי</th>${r.fl.map(f => `<th>${esc(f.l)}</th>`).join("")}<th>קוד</th>${hasTix() ? "<th>כרטיסים</th>" : ""}<th>פרס</th><th></th></tr>`;
       const q = search.trim().toLowerCase();
       const list = entries.filter(e => !q || [e.no, e.code, ...Object.values(e.f || {})].join(" ").toLowerCase().includes(q));
       tb.innerHTML = list.length ? list.map(e => {
@@ -191,11 +201,21 @@
           <td><b>${e.no}</b>${e.man ? ' <span class="hint" title="נוסף ידנית">✋</span>' : ""}</td><td class="hint">${fmtTime(e.at)}</td>
           ${r.fl.map(f => `<td${["phone", "email"].includes(f.t) ? ' class="mono"' : ""}>${f.t === "phone" && e.f?.[f.id] ? `<a href="tel:${esc(e.f[f.id])}">${esc(e.f[f.id])}</a>` : esc(e.f?.[f.id] || "")}</td>`).join("")}
           <td class="mono">${esc(e.code)}</td>
+          ${hasTix() ? `<td><span class="tix"><button class="x" data-tm="${e.uid}" ${tix(e) <= 1 ? "disabled" : ""} aria-label="פחות כרטיסים">−</button><b>${tix(e)}</b><button class="x" data-tp="${e.uid}" aria-label="עוד כרטיס">+</button></span>${!e.x && totalTix() ? `<span class="hint"> ${Math.round(tix(e) / totalTix() * 1000) / 10}%</span>` : ""}</td>` : ""}
           <td>${w ? `<span class="tag">🏆 ${esc(w.prize)}</span>` : ""}</td>
           <td><button class="btn sm ghost" data-ed="${e.uid}" title="עריכה">✏️</button><button class="btn sm ghost" data-tk="${e.uid}" title="תמונת כרטיס">🎟️</button><button class="btn sm ghost" data-dq="${e.uid}" title="${e.x ? "החזרה" : "פסילה"}">${e.x ? "↩️" : "🚫"}</button></td></tr>`;
-      }).join("") : `<tr><td colspan="${r.fl.length + 5}" class="center hint" style="padding:30px">${entries.length ? "אין תוצאות" : "עוד אין משתתפים. שלחו את הקישור! 🚀"}</td></tr>`;
+      }).join("") : `<tr><td colspan="${r.fl.length + 6}" class="center hint" style="padding:30px">${entries.length ? "אין תוצאות" : "עוד אין משתתפים. שלחו את הקישור! 🚀"}</td></tr>`;
       $$("[data-ed]").forEach(b => b.onclick = () => openPm(entries.find(x => x.uid === b.dataset.ed)));
       $$("[data-tk]").forEach(b => b.onclick = () => { const e = entries.find(x => x.uid === b.dataset.tk); openPm(e); showTicket(e); });
+      const bump = (uid, d) => {
+        const e = entries.find(x => x.uid === uid);
+        const t = Math.max(1, Math.min(10000, tix(e) + d));
+        if (t === tix(e)) return;
+        e.t = t; renderEntries(); renderStats();   // immediately on screen; the snapshot will confirm
+        fs.updateDoc(fs.doc(db, "hg_raffles", id, "e", uid), { t }).catch(err);
+      };
+      $$("[data-tp]").forEach(b => b.onclick = () => bump(b.dataset.tp, 1));
+      $$("[data-tm]").forEach(b => b.onclick = () => bump(b.dataset.tm, -1));
       $$("[data-dq]").forEach(b => b.onclick = () => {
         const e = entries.find(x => x.uid === b.dataset.dq);
         fs.updateDoc(fs.doc(db, "hg_raffles", id, "e", e.uid), { x: !e.x }).catch(err);
@@ -203,8 +223,8 @@
     }
 
     function csv() {
-      const head = ["מספר", "זמן", ...r.fl.map(f => f.l), "קוד", "פרס", "נפסל"];
-      const rows = entries.map(e => [e.no, fmtTime(e.at), ...r.fl.map(f => e.f?.[f.id] || ""), e.code, winOf(e)?.prize || "", e.x ? "כן" : ""]);
+      const head = ["מספר", "זמן", ...r.fl.map(f => f.l), "קוד", "כרטיסים", "פרס", "נפסל"];
+      const rows = entries.map(e => [e.no, fmtTime(e.at), ...r.fl.map(f => e.f?.[f.id] || ""), e.code, tix(e), winOf(e)?.prize || "", e.x ? "כן" : ""]);
       const q = v => `"${String(v).replace(/"/g, '""')}"`;
       const blob = new Blob(["﻿" + [head, ...rows].map(x => x.map(q).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
       const a = document.createElement("a");
@@ -248,7 +268,8 @@
       if (!pool.length) return toast("אין עדיין משתתפים להגרלה");
       const fp = flatPrizes(r), n = Math.min(fp.length, pool.length);
       const left = [...pool], picked = [];
-      for (let i = 0; i < n; i++) picked.push(left.splice(randInt(left.length), 1)[0]);
+      // weighted by tickets: each ticket is one chance. A participant wins at most once
+      for (let i = 0; i < n; i++) { const e = pickWeighted(left); picked.push(e); left.splice(left.indexOf(e), 1); }
       drawing = true;
       try {
         await fs.updateDoc(rref, { st: "drawn", w: picked.map(e => e.no), wl: picked.map(pubLabel), dt: fs.serverTimestamp() });
@@ -274,7 +295,7 @@
       if (!pool.length) return toast("אין משתתפים נוספים להגריל");
       const old = entries.find(e => e.no === r.w[i]);
       if (!confirm(`להגריל מישהו אחר במקום #${r.w[i]}${old ? " (" + fullLabel(old) + ")" : ""}? הוא ייפסל.`)) return;
-      const e = pool[randInt(pool.length)];
+      const e = pickWeighted(pool);
       const w = [...r.w], wl = [...(r.wl || [])];
       w[i] = e.no; wl[i] = pubLabel(e);
       try {
@@ -317,7 +338,7 @@
 
     // ------------------------------------------------------------------
     //  Adding / editing a participant manually
-    let pmEntry = null, pmBusy = false, tkBlob = null, tkEntry = null;
+    let pmEntry = null, pmBusy = false, tkBlob = null, tkEntry = null, pmT = 1;
     function openPm(e) {
       pmEntry = e;
       $("#pm-title").textContent = e ? `משתתף #${e.no}` : "➕ משתתף חדש";
@@ -330,6 +351,13 @@
           <input class="in" data-pf="${f.id}" type="${ft.it}" placeholder="${ft.ph}" ${["phone", "email"].includes(f.t) ? 'dir="ltr"' : ""} maxlength="200" value="${esc(e?.f?.[f.id] || "")}">
           <div class="err-t" data-perr="${f.id}"></div></label>`;
       }).join("") : '<p class="sub">אין שדות בהגרלה הזו - המשתתף יקבל מספר כרטיס וקוד.</p>';
+      if (hasTix()) $("#pm-form").insertAdjacentHTML("beforeend", `
+        <label class="f"><span>🎟️ כמה כרטיסים (סיכויים בהגרלה)</span>
+          <div class="row"><button type="button" class="x" data-tq="-1">−</button>
+          <input class="in" id="pm-t" type="number" min="1" max="10000" value="${e ? tix(e) : 1}" style="width:110px;text-align:center">
+          <button type="button" class="x" data-tq="1">+</button>
+          <button type="button" class="btn sm" data-tq="5">+5</button><button type="button" class="btn sm" data-tq="10">+10</button></div></label>`);
+      $$("[data-tq]").forEach(b => b.onclick = () => { const el = $("#pm-t"); el.value = Math.max(1, Math.min(10000, (+el.value || 1) + +b.dataset.tq)); });
       $("#pm-form").classList.remove("hidden");
       $("#pm-actions").classList.remove("hidden");
       $("#pm-ticket").classList.add("hidden");
@@ -356,7 +384,13 @@
         if (e) bad = true;
         if (v) f[fd.id] = v;
       }
-      return bad ? null : f;
+      if (bad) return null;
+      if (hasTix()) {
+        const t = Math.floor(+$("#pm-t").value);
+        if (!(t >= 1 && t <= 10000)) { $("#pm-err").textContent = "מספר כרטיסים: בין 1 ל-10000"; return null; }
+        pmT = t;
+      }
+      return f;
     }
     const dupMsg = () => `כבר יש משתתף עם ה${(r.fl.find(x => x.id === r.uq)?.l || "").replace(/^ה/, "")} הזה`;
 
@@ -388,6 +422,7 @@
         const cur = (await tx.get(rref)).data();
         const no = cur.n + 1, eid = "m" + no;
         const e = { no, at: fs.serverTimestamp(), f, code, man: true };
+        if (hasTix() && pmT > 1) e.t = pmT;
         if (cur.uq) { e.uk = f[cur.uq]; tx.set(fs.doc(db, "hg_raffles", id, "u", e.uk), { uid: eid }); }
         tx.update(rref, { n: no });
         tx.set(fs.doc(db, "hg_raffles", id, "e", eid), e);
@@ -397,6 +432,7 @@
     async function editEntry(e, f) {
       const b = fs.writeBatch(db);
       const upd = { f, ed: fs.serverTimestamp() };
+      if (hasTix() && pmT !== tix(e)) upd.t = pmT;
       const nuk = r.uq ? f[r.uq] : "";
       if (r.uq && nuk !== e.uk) {
         upd.uk = nuk;
@@ -462,7 +498,7 @@
       const blob = (x, y, rad, col) => { const g = c.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, col + "cc"); g.addColorStop(1, col + "00"); c.fillStyle = g; c.fillRect(0, 0, W, H); };
       blob(W * .9, 0, 800, th.a); blob(0, H, 900, th.b); blob(W * .5, H * .5, 400, th.c + "");
       // the ticket
-      const x = 90, y = 150, w = W - 180, h = H - 300, R = 56, notchY = y + h * .68;
+      const x = 90, y = 150, w = W - 180, h = H - 300, R = 56, notchY = y + h * .72;
       // the ticket on a separate layer, with notches cut out (so the background shows through)
       const tk = document.createElement("canvas"); tk.width = W; tk.height = H;
       const t = tk.getContext("2d");
@@ -486,16 +522,22 @@
       c.globalAlpha = .8; c.font = '500 34px "Rubik"';
       c.fillText(won ? `🏆 זכייה: ${won.prize}` : r.mode === "draw" ? (r.st === "drawn" ? "ההגרלה התקיימה" : "כרטיס להגרלה") : "כרטיס כניסה", W / 2, y + 370);
       c.globalAlpha = 1;
-      c.font = '400 200px "Secular One"'; c.fillText(`#${e.no}`, W / 2, y + 520);
+      c.font = '400 200px "Secular One"'; c.fillText(`#${e.no}`, W / 2, y + 500);
       const nf = r.fl.find(f => f.t === "name"), nm = (nf && e.f?.[nf.id]) || "";
-      if (nm) { fit(nm, '600 SZpx "Rubik"', 54, w - 140); c.fillText(nm, W / 2, y + 640); }
+      if (nm) { fit(nm, '600 SZpx "Rubik"', 54, w - 140); c.fillText(nm, W / 2, y + 610); }
+      if (hasTix() && tix(e) > 1) {
+        c.font = '600 38px "Rubik"';
+        const tt = `🎟️ ${tix(e)} כרטיסים בהגרלה`, tw = c.measureText(tt).width + 60;
+        c.fillStyle = "rgba(255,255,255,.2)"; c.beginPath(); c.roundRect(W / 2 - tw / 2, y + (nm ? 655 : 600), tw, 60, 30); c.fill();
+        c.fillStyle = "#fff"; c.fillText(tt, W / 2, y + (nm ? 686 : 631));
+      }
       // code
       c.font = '700 64px ui-monospace, "Courier New", monospace';
       const code = e.code.split("").join(" "), cw = c.measureText(code).width + 80;
       c.fillStyle = "rgba(0,0,0,.3)"; c.beginPath(); c.roundRect(W / 2 - cw / 2, notchY + 90, cw, 110, 28); c.fill();
       c.fillStyle = "#fff"; c.direction = "ltr"; c.fillText(code, W / 2, notchY + 147); c.direction = "rtl";
       c.globalAlpha = .75; c.font = '400 30px "Rubik"';
-      c.fillText("קוד אישי - הציגו אותו למארגנים", W / 2, notchY + 250);
+      c.fillText("קוד אישי - הציגו אותו למארגנים", W / 2, notchY + 235);
       c.globalAlpha = .55; c.font = '400 26px "Rubik"';
       c.fillText(new URL(joinUrl(id)).host + " · הגרלה", W / 2, H - 80);
       return new Promise(res => cv.toBlob(res, "image/png"));
