@@ -10,12 +10,13 @@ export { db };
 export const auth = getAuth(app);
 
 // כל מכשיר מקבל משתמש אנונימי קבוע (נשמר בדפדפן). בלי הרשמה
-export function ensureAuth() {
+export function ensureAuth(ms = 15000) {
   return new Promise((res, rej) => {
+    const t = setTimeout(() => { off(); rej(new Error("auth-timeout")); }, ms);
     const off = onAuthStateChanged(auth, u => {
-      if (u) { off(); res(u); }
+      if (u) { clearTimeout(t); off(); res(u); }
     });
-    if (!auth.currentUser) signInAnonymously(auth).catch(e => { off(); rej(e); });
+    if (!auth.currentUser) signInAnonymously(auth).catch(e => { clearTimeout(t); off(); rej(e); });
   });
 }
 

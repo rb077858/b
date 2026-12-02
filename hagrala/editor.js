@@ -1,7 +1,7 @@
 // =====================================================================
 //  עורך ההגדרות של הגרלה. משמש את אשף היצירה (index.html) ואת דף הניהול (m.html)
 // =====================================================================
-import { $, $$, esc, MODES, THEMES, FIELD_TYPES, flatPrizes, totalOf, capOf, prizesLeft, fs, bonusText, liveBonuses } from "./common.js";
+import { $, $$, esc, MODES, THEMES, FIELD_TYPES, flatPrizes, totalOf, capOf, prizesLeft, fs, bonusText, liveBonuses } from "./common.js?v=20261202d";
 
 export const EMOJIS = ["🎁", "🏆", "🎉", "🍕", "🎮", "🎧", "📱", "💸", "🎟️", "🍦", "⚽", "👟", "🌴", "🍩", "💎", "🚗", "📚", "☕", "🎂", "🦄"];
 

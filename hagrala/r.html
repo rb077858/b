@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&family=Secular+One&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261130a">
+  <link rel="stylesheet" href="style.css?v=20261202d">
 </head>
 <body>
   <div class="narrow">
@@ -17,10 +17,46 @@
     <footer>רוצים הגרלה משלכם? <a href="./">יוצרים בחינם, בלי הרשמה</a></footer>
   </div>
 
+  <script>
+    // Watchdog: if the page didn't come up (old code cached in the browser, a blocked in-app browser...)
+    // show a message with a refresh button instead of a spinner forever
+    (function () {
+      var errs = [], shown = false;
+      function stuck() {
+        if (window.__hgReady) return false;
+        var app = document.getElementById("app");
+        return !app || !!app.querySelector(".spinner");
+      }
+      function show() {
+        if (shown || !stuck()) return;
+        shown = true;
+        var box = document.createElement("div");
+        box.className = "card center";
+        box.style.margin = "16px auto";
+        box.style.maxWidth = "560px";
+        box.innerHTML = '<div style="font-size:54px">😵</div><h2>הדף לא נטען</h2>' +
+          '<p class="sub">לחצו על רענון. אם זה חוזר - פתחו את הקישור בכרום או בספארי (לא מתוך ווטסאפ / אינסטגרם / פייסבוק).</p>' +
+          '<button class="btn primary" id="hg-reload">🔄 רענון</button>' +
+          '<p class="hint" id="hg-err" style="direction:ltr;word-break:break-all;margin-top:14px"></p>';
+        var app = document.getElementById("app");
+        if (app) { app.innerHTML = ""; app.appendChild(box); } else document.body.insertBefore(box, document.body.firstChild);
+        document.getElementById("hg-err").textContent = errs.slice(0, 3).join(" | ");
+        document.getElementById("hg-reload").onclick = function () {
+          var u = new URL(location.href);
+          u.searchParams.set("r", Date.now().toString(36));   // a new address = without the old cache
+          location.replace(u.toString());
+        };
+      }
+      window.addEventListener("error", function (e) { errs.push(e.message || String(e.error)); setTimeout(show, 1500); });
+      window.addEventListener("unhandledrejection", function (e) { var r = e.reason; errs.push(String(r && (r.code || r.message) || r)); });
+      setTimeout(show, 12000);
+    })();
+  </script>
   <script type="module">
+    window.__hgReadyAt = Date.now();
     import { $, $$, esc, bgBlobs, applyTheme, ensureAuth, auth, db, fs, rid, toast, confetti, spinReel,
-             FIELD_TYPES, normField, checkField, prizeOf, prizesLeft, flatPrizes, statusOf, isEnded, fmtLeft, ticketsOf, liveBonuses } from "./common.js";
-    import { heroHtml } from "./editor.js";
+             FIELD_TYPES, normField, checkField, prizeOf, prizesLeft, flatPrizes, statusOf, isEnded, fmtLeft, ticketsOf, liveBonuses } from "./common.js?v=20261202d";
+    import { heroHtml } from "./editor.js?v=20261202d";
 
     bgBlobs();
     const id = new URLSearchParams(location.search).get("i") || "";
