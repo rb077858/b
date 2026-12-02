@@ -203,6 +203,9 @@ textarea.in { resize: vertical; min-height: 80px; }
 .linkbox .in { direction: ltr; text-align: left; font-family: ui-monospace, monospace; font-size: 14px; }
 @media (max-width: 560px) { .share { grid-template-columns: 1fr; } .qr { width: 200px; margin: 0 auto; } }
 
+.stage { display: block; width: min(100%, 400px); aspect-ratio: 9 / 16; height: auto; margin: 0 auto; border-radius: 26px; background: #0b0714; box-shadow: 0 30px 80px -30px #000, 0 0 0 1px var(--line); }
+.bar { height: 10px; border-radius: 9px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--grad); transition: width .3s; }
 .warn { padding: 14px 16px; border-radius: 16px; background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); font-size: 15px; }
 
 /* טבלת משתתפים */

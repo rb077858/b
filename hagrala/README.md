@@ -16,6 +16,9 @@
 - Sign-up close time, maximum participants, public winner list (first name + last initial), live counter, terms that must be accepted.
 - 8 color themes.
 
+## Draw show and video
+When drawing, the organizer chooses a **draw style**: 🥇 *the first one out wins* (a slot machine that stops on each winner) or 🏝️ *the last one left wins* (all participants on screen, eliminated one at a time with a heartbeat, until the winners remain; with more than 200 they appear as dots). The organizer and everyone with the page open see the same animated show (canvas 1080×1920, `show.js`) with effects and synthesized sound. Afterwards the organizer can watch a replay and **export a video** (MP4, or WEBM in browsers without H.264) to download and share, with a choice of full names, masked names or ticket numbers only. In the raffle document: `ds` = style, `w` = winners, `el` = elimination order (first eliminated first).
+
 ## Pages
 | Page | What it is |
 |---|---|

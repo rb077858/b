@@ -176,6 +176,13 @@ await no('too many bonus rules', updateDoc(doc(owner, 'hg_raffles/Raffle6th99'),
 await no('bonus rules not a list', updateDoc(doc(owner, 'hg_raffles/Raffle6th99'), { bt: 'x' }));
 await no('stranger edits bonus rules', updateDoc(doc(evil, 'hg_raffles/Raffle6th99'), { bt: [] }));
 
+console.log('--- draw style');
+await ok('draw last-standing', updateDoc(doc(owner, 'hg_raffles/Raffle6th99'), { st: 'drawn', ds: 'last', w: [1], wl: ['x'], el: [3, 2], dt: serverTimestamp() }));
+await ok('draw first-out', updateDoc(doc(owner, 'hg_raffles/Raffle6th99'), { ds: 'first', el: [] }));
+await no('bad style', updateDoc(doc(owner, 'hg_raffles/Raffle6th99'), { ds: 'random' }));
+await no('el not list', updateDoc(doc(owner, 'hg_raffles/Raffle6th99'), { el: 'x' }));
+await no('stranger sets style', updateDoc(doc(evil, 'hg_raffles/Raffle6th99'), { ds: 'last' }));
+
 console.log('--- מחיקה');
 await no('stranger deletes', deleteDoc(doc(evil, `hg_raffles/${R2}`)));
 await ok('delete entry', deleteDoc(doc(owner, `hg_raffles/${R2}/e/p1`)));

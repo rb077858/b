@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&family=Secular+One&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261202d">
+  <link rel="stylesheet" href="style.css?v=20261203a">
 </head>
 <body>
   <div class="narrow">
@@ -54,9 +54,10 @@
   </script>
   <script type="module">
     window.__hgReadyAt = Date.now();
-    import { $, $$, esc, bgBlobs, applyTheme, ensureAuth, auth, db, fs, rid, toast, confetti, spinReel,
-             FIELD_TYPES, normField, checkField, prizeOf, prizesLeft, flatPrizes, statusOf, isEnded, fmtLeft, ticketsOf, liveBonuses } from "./common.js?v=20261202d";
-    import { heroHtml } from "./editor.js?v=20261202d";
+    import { $, $$, esc, bgBlobs, applyTheme, ensureAuth, auth, db, fs, rid, toast, confetti,
+             FIELD_TYPES, normField, checkField, prizeOf, prizesLeft, flatPrizes, statusOf, isEnded, fmtLeft, ticketsOf, liveBonuses } from "./common.js?v=20261203a";
+    import { heroHtml } from "./editor.js?v=20261203a";
+    import { buildShow, playShow } from "./show.js?v=20261203a";
 
     bgBlobs();
     const id = new URLSearchParams(location.search).get("i") || "";
@@ -246,21 +247,21 @@
     }
 
     // ---------------- הגרלה חיה
+    let soundOn = false;
     async function playDraw() {
       animating = true;
-      const fp = flatPrizes(r);
-      const labels = r.pub === false ? r.w.map(n => `#${n}`) : (r.wl || []).map((l, i) => l || `#${r.w[i]}`);
-      const pool = Array.from({ length: Math.min(r.n, 60) }, () => `#${1 + Math.floor(Math.random() * Math.max(1, r.n))}`);
-      app.innerHTML = `<div class="card reel-box"><div style="font-size:50px">🥁</div><h2>מגרילים!</h2>
-        <p class="sub" id="dr-p"></p><div class="reel" id="reel"></div><div class="winners" id="dr-w"></div></div>`;
-      const show = Math.min(labels.length, 5);
-      for (let i = 0; i < labels.length; i++) {
-        $("#dr-p").textContent = fp[i] ? `פרס ${i + 1}: ${fp[i]}` : "";
-        if (i < show) await spinReel($("#reel"), pool, labels[i], i ? 1800 : 2800);
-        $("#dr-w").insertAdjacentHTML("beforeend", `<div class="winner"><span class="pl">${i + 1}</span><span class="nm">${esc(labels[i])}</span><span class="pz">${esc(fp[i] || "")}</span></div>`);
-        if (me && r.w[i] === me.no) { confetti(); celebrated = true; }
-      }
-      await new Promise(res => setTimeout(res, 1400));
+      const labels = new Map();
+      if (r.pub !== false) (r.w || []).forEach((no, i) => labels.set(no, r.wl?.[i] || `#${no}`));
+      if (me && !labels.has(me.no)) labels.set(me.no, "⭐ את/ה");
+      const pool = [...new Set([...labels.values(), ...Array.from({ length: Math.min(r.n || 1, 40) }, (_, i) => `#${1 + Math.floor(Math.random() * Math.max(1, r.n))}`)])];
+      app.innerHTML = `<div class="card reel-box"><canvas class="stage" id="stage"></canvas>
+        <div class="row mt" style="justify-content:center"><button class="btn sm" id="snd">${soundOn ? "🔊 סאונד" : "🔇 הפעלת סאונד"}</button>
+        <button class="btn sm ghost" id="skip">⏭ דילוג לתוצאות</button></div></div>`;
+      const pl = playShow($("#stage"), buildShow(r, { labels, pool, meNo: me?.no ?? null }), { sound: soundOn, scale: .5 });
+      $("#snd").onclick = () => { soundOn = !soundOn; pl.setSound(soundOn); $("#snd").textContent = soundOn ? "🔊 סאונד" : "🔇 הפעלת סאונד"; };
+      $("#skip").onclick = () => pl.stop();
+      await pl.done;
+      if (me && (r.w || []).includes(me.no)) { confetti(5000); celebrated = true; }
       animating = false;
       revealed = null;
       render();
