@@ -3,7 +3,7 @@
 //  { type, amount (אגורות), date (YYYY-MM-DD), desc, cat?, branch?, refund?, key, src, srcName }
 //  הספריות (pdf.js, sql.js, fflate, SheetJS) נטענות רק כשצריך. בבדיקות ב-node מזריקים אותן.
 // =====================================================================
-import { EXPENSE, INCOME, parseDate, toAgorot, importKey, autoCategory, normDesc } from "./core.js";
+import { EXPENSE, INCOME, parseDate, toAgorot, importKey, autoCategory, normDesc } from "./core.js?v=4";
 
 const CDN = "https://cdn.jsdelivr.net/npm";
 const libs = {};

@@ -1,7 +1,7 @@
 // =====================================================================
 //  כרטיס - הקבלה החודשית לאבא: תצוגה, הורדה כתמונה / PDF ושיתוף
 // =====================================================================
-import { EXPENSE, INCOME, money2, monthName, fmtDate, catById, byCategory, todayStr, receiptFor, totals, balance } from "./core.js";
+import { EXPENSE, INCOME, money2, monthName, fmtDate, catById, byCategory, todayStr, receiptFor, totals, balance } from "./core.js?v=4";
 
 const CDN = "https://cdn.jsdelivr.net/npm";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

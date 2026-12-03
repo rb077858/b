@@ -9,10 +9,8 @@ const { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRed
 
 // אפליקציית Firebase נפרדת בשם "card": אותו פרויקט, אבל ההתחברות נשמרת בנפרד מאתרים אחרים בדומיין
 export const app = getApps().find(a => a.name === "card") || initializeApp(firebaseConfig, "card");
-let db;
-try {
-  db = FS.initializeFirestore(app, { localCache: FS.persistentLocalCache({ tabManager: FS.persistentMultipleTabManager() }) });
-} catch (e) { db = FS.getFirestore(app); }
+// זיכרון רגיל (בלי מטמון IndexedDB): הכי יציב בטלפונים, במיוחד באייפון ובאפליקציה מותקנת
+const db = FS.getFirestore(app);
 export { db };
 export const auth = getAuth(app);
 

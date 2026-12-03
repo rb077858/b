@@ -2,10 +2,10 @@
 //  כרטיס - האפליקציה: תנועות, קטגוריות, דמי כיס, ייבוא/ייצוא וקבלה
 //  Firestore: cd_users/{uid} (הגדרות), cd_users/{uid}/tx/{id} (תנועות), cd_users/{uid}/months/{YYYY-MM}
 // =====================================================================
-import { db, FS, $, esc, signIn, watchAuth, logout, authError, toast, sheet, confirmSheet, toggleTheme, download, GOOGLE_SVG, buzz, pushNav, onNavPop } from "./common.js";
-import * as C from "./core.js";
-import { parseFile } from "./importers.js";
-import { receiptHTML, receiptNumber, receiptPNG, receiptPDF, shareFile } from "./receipt.js";
+import { db, FS, $, esc, signIn, watchAuth, logout, authError, toast, sheet, confirmSheet, toggleTheme, download, GOOGLE_SVG, buzz, pushNav, onNavPop } from "./common.js?v=4";
+import * as C from "./core.js?v=4";
+import { parseFile } from "./importers.js?v=4";
+import { receiptHTML, receiptNumber, receiptPNG, receiptPDF, shareFile } from "./receipt.js?v=4";
 
 const { doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, writeBatch, getDoc, getDocs, FieldPath, deleteField } = FS;
 const { EXPENSE, INCOME, money, money2 } = C;
@@ -21,7 +21,11 @@ const cats = type => (S.settings?.cats || C.DEFAULT_CATS).filter(c => !type || c
 const cat = id => C.catById(S.settings, id);
 const al = () => S.settings?.allowance || {};
 const refundMode = () => al().enabled && al().mode === "expenses";
-const fail = e => { console.error(e); toast(authError(e), 4000); };
+const fail = e => {
+  console.error(e); toast(authError(e), 4000);
+  // אם עוד לא נטען כלום - במקום ספינר אינסופי מציגים את השגיאה וכפתור לנסות שוב
+  if (S.user && (!S.loaded.s || !S.loaded.t)) $("view").innerHTML = `<div class="card hero-empty"><div class="he-ic">⚠️</div><h2>לא הצלחתי לטעון את הנתונים</h2><p>${esc(authError(e))}</p><button class="btn pri" onclick="location.reload()">לנסות שוב</button></div>`;
+};
 
 // ---------------------------------------------------------------------
 //  התחברות וטעינה
@@ -38,19 +42,33 @@ onNavPop(st => go(st.tab || "home", true));
 watchAuth(async user => {
   S.unsub.forEach(u => u()); S.unsub = [];
   S.user = user; S.txs = []; S.settings = null; S.months = {}; S.loaded = { s: false, t: false };
-  $("boot").classList.add("hidden");
+  $("boot").classList.add("hidden"); clearTimeout(window.__cdBootTimer);
   if (!user) { $("login").classList.remove("hidden"); $("app").classList.add("hidden"); return; }
   $("login").classList.add("hidden"); $("app").classList.remove("hidden");
   $("view").innerHTML = `<div class="boot inline"><div class="spin"></div></div>`;
-  try {
-    const snap = await getDoc(userRef()).catch(() => null);
-    if (!snap || !snap.exists()) {
+  // אם הנתונים לא הגיעו תוך 15 שניות - מסבירים ומציעים לנסות שוב (במקום ספינר אינסופי)
+  clearTimeout(S.loadTimer);
+  S.loadTimer = setTimeout(() => {
+    if (S.user === user && (!S.loaded.s || !S.loaded.t)) $("view").innerHTML = `<div class="card hero-empty"><div class="he-ic">🐢</div><h2>הטעינה לוקחת יותר מדי זמן</h2>
+      <p>בדקו שיש חיבור לאינטרנט. אם זה חוזר, "טעינה נקייה" מוחקת את הקבצים השמורים בטלפון (הנתונים שלכם שמורים בענן ולא נמחקים).</p>
+      <div class="btns"><button class="btn pri grow" onclick="location.reload()">לנסות שוב</button><button class="btn grow" id="cleanReload">טעינה נקייה</button></div></div>`;
+    const cr = $("cleanReload");
+    if (cr) cr.onclick = async () => {
+      try { (await navigator.serviceWorker.getRegistrations()).forEach(r => r.unregister()); } catch (e) {}
+      try { (await caches.keys()).forEach(k => caches.delete(k)); } catch (e) {}
+      location.replace(location.pathname + "?r=" + Date.now());
+    };
+  }, 15000);
+  let creating = false;
+  const ensureUser = async () => {
+    if (creating) return; creating = true;
+    try {
       const first = (user.displayName || "").split(" ")[0];
       await setDoc(userRef(), { ...C.defaultSettings(first), email: user.email || "", created: Date.now() });
-    }
-  } catch (e) { fail(e); }
+    } catch (e) { fail(e); } finally { creating = false; }
+  };
   S.unsub.push(onSnapshot(userRef(), s => {
-    if (!s.exists()) return;
+    if (!s.exists()) { if (!s.metadata.fromCache) ensureUser(); return; }
     S.settings = { ...C.defaultSettings(), ...s.data() };
     S.loaded.s = true; render();
   }, fail));
@@ -112,6 +130,7 @@ function go(tab, fromPop) {
 // ---------------------------------------------------------------------
 function render() {
   if (!S.loaded.s || !S.loaded.t) return;
+  clearTimeout(S.loadTimer);
   const u = S.user;
   $("hello").textContent = `שלום${S.settings.name ? ", " + S.settings.name : ""}`;
   $("helloSub").textContent = C.monthName(C.monthOf(C.todayStr()));
