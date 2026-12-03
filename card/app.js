@@ -1,0 +1,691 @@
+// =====================================================================
+//  כרטיס - האפליקציה: תנועות, קטגוריות, דמי כיס, ייבוא/ייצוא וקבלה
+//  Firestore: cd_users/{uid} (הגדרות), cd_users/{uid}/tx/{id} (תנועות), cd_users/{uid}/months/{YYYY-MM}
+// =====================================================================
+import { db, FS, $, esc, signIn, watchAuth, logout, authError, toast, sheet, confirmSheet, toggleTheme, download, GOOGLE_SVG } from "./common.js";
+import * as C from "./core.js";
+import { parseFile } from "./importers.js";
+import { receiptHTML, receiptNumber, receiptPNG, receiptPDF, shareFile } from "./receipt.js";
+
+const { doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, writeBatch, getDoc, getDocs, FieldPath, deleteField } = FS;
+const { EXPENSE, INCOME, money, money2 } = C;
+
+const S = {
+  user: null, settings: null, txs: [], months: {}, ym: C.monthOf(C.todayStr()),
+  tab: "home", filter: "all", q: "", unsub: [], loaded: { s: false, t: false }, rcInfo: false
+};
+const userRef = () => doc(db, "cd_users", S.user.uid);
+const txCol = () => collection(db, "cd_users", S.user.uid, "tx");
+const monthRef = ym => doc(db, "cd_users", S.user.uid, "months", ym);
+const cats = type => (S.settings?.cats || C.DEFAULT_CATS).filter(c => !type || c.type === type);
+const cat = id => C.catById(S.settings, id);
+const al = () => S.settings?.allowance || {};
+const refundMode = () => al().enabled && al().mode === "expenses";
+const fail = e => { console.error(e); toast(authError(e), 4000); };
+
+// ---------------------------------------------------------------------
+//  התחברות וטעינה
+// ---------------------------------------------------------------------
+$("loginBtn").innerHTML = `${GOOGLE_SVG}<span>כניסה עם Google</span>`;
+$("loginBtn").onclick = () => signIn().catch(e => ($("loginErr").textContent = authError(e)));
+$("themeBtn").onclick = toggleTheme;
+$("fab").onclick = () => editTx(null);
+$("tabs").onclick = e => { const b = e.target.closest("[data-tab]"); if (b) go(b.dataset.tab); };
+
+watchAuth(async user => {
+  S.unsub.forEach(u => u()); S.unsub = [];
+  S.user = user; S.txs = []; S.settings = null; S.months = {}; S.loaded = { s: false, t: false };
+  $("boot").classList.add("hidden");
+  if (!user) { $("login").classList.remove("hidden"); $("app").classList.add("hidden"); return; }
+  $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+  $("view").innerHTML = `<div class="boot inline"><div class="spin"></div></div>`;
+  try {
+    const snap = await getDoc(userRef()).catch(() => null);
+    if (!snap || !snap.exists()) {
+      const first = (user.displayName || "").split(" ")[0];
+      await setDoc(userRef(), { ...C.defaultSettings(first), email: user.email || "", created: Date.now() });
+    }
+  } catch (e) { fail(e); }
+  S.unsub.push(onSnapshot(userRef(), s => {
+    if (!s.exists()) return;
+    S.settings = { ...C.defaultSettings(), ...s.data() };
+    S.loaded.s = true; render();
+  }, fail));
+  S.unsub.push(onSnapshot(txCol(), qs => {
+    S.txs = qs.docs.map(d => ({ id: d.id, ...d.data() }));
+    S.loaded.t = true; render();
+  }, fail));
+  S.unsub.push(onSnapshot(collection(db, "cd_users", user.uid, "months"), qs => {
+    S.months = {}; qs.forEach(d => (S.months[d.id] = d.data())); render();
+  }, fail));
+}, e => ($("loginErr").textContent = authError(e)));
+
+function go(tab) {
+  S.tab = tab;
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  render(); window.scrollTo({ top: 0 });
+}
+
+// ---------------------------------------------------------------------
+//  ציור
+// ---------------------------------------------------------------------
+function render() {
+  if (!S.loaded.s || !S.loaded.t) return;
+  const u = S.user;
+  $("hello").textContent = `שלום${S.settings.name ? ", " + S.settings.name : ""}`;
+  $("helloSub").textContent = C.monthName(C.monthOf(C.todayStr()));
+  $("avatar").innerHTML = u.photoURL ? `<img src="${esc(u.photoURL)}" alt="" referrerpolicy="no-referrer">` : esc((S.settings.name || u.email || "?")[0]);
+  $("fab").classList.toggle("hidden", S.tab === "receipt" || S.tab === "more");
+  const v = $("view");
+  if (S.tab === "home") v.innerHTML = homeHTML();
+  else if (S.tab === "tx") v.innerHTML = txHTML();
+  else if (S.tab === "receipt") v.innerHTML = receiptTabHTML();
+  else v.innerHTML = moreHTML();
+  bindView();
+}
+
+const monthNav = () => `<div class="mnav">
+  <button class="icon-btn" data-act="m+" aria-label="חודש הבא">›</button>
+  <div class="mn">${C.monthName(S.ym)}</div>
+  <button class="icon-btn" data-act="m-" aria-label="חודש קודם">‹</button></div>`;
+
+function txRow(t) {
+  const c = cat(t.cat);
+  const items = (t.items || []).filter(i => i.name);
+  return `<button class="tx" data-act="edit" data-id="${t.id}">
+    <span class="tx-ic" style="--c:${c.color}">${c.icon}</span>
+    <span class="tx-main"><span class="tx-d">${esc(t.desc || c.name)}</span>
+      <span class="tx-s">${esc(c.name)}${items.length ? ` · ${items.length} מוצרים` : ""}${t.note ? " · 📝" : ""}</span></span>
+    <span class="tx-r"><span class="tx-a ${t.type}">${t.type === INCOME ? "+" : "-"}${money(t.amount)}</span>
+      ${t.type === EXPENSE && refundMode() ? `<span class="rf ${t.refund ? "on" : ""}">${t.refund ? "להחזר" : "עליי"}</span>` : ""}</span>
+  </button>`;
+}
+function groupByDay(list) {
+  const out = []; let last = null;
+  for (const t of C.sortTx(list)) {
+    if (t.date !== last) { out.push(`<div class="day">${C.dayLabel(t.date)}</div>`); last = t.date; }
+    out.push(txRow(t));
+  }
+  return out.join("");
+}
+
+function homeHTML() {
+  const bal = C.balance(S.txs);
+  const mtx = C.monthTx(S.txs, S.ym);
+  const tot = C.totals(mtx);
+  const bc = C.byCategory(mtx, EXPENSE);
+  const max = bc[0]?.sum || 1;
+  const recent = C.sortTx(S.txs).slice(0, 6);
+  let allowCard = "";
+  if (al().enabled) {
+    const r = C.receiptFor(S.txs, S.settings, S.ym);
+    const paid = S.months[S.ym]?.paid || 0;
+    const due = Math.max(0, r.due - paid);
+    allowCard = `<button class="card allow" data-act="toReceipt">
+      <div><div class="lbl">${al().mode === "expenses" ? "החזר הוצאות" : "דמי כיס"} · ${C.monthName(S.ym)}</div>
+      <div class="big">${money(due)}</div>
+      <div class="sub2">${due ? `${al().mode === "expenses" ? `${r.count} הוצאות להחזר` : "סכום חודשי קבוע"}${paid ? ` · כבר הועבר ${money(paid)}` : ""}` : (r.due ? "הכל הועבר ✓" : "אין כרגע מה להחזיר")}</div></div>
+      <span class="go">לקבלה ←</span></button>`;
+  }
+  return `
+  <div class="card balance ${bal < 0 ? "minus" : ""}">
+    <div class="lbl">היתרה שלי</div>
+    <div class="bal">${money(bal)}</div>
+    <div class="cc-deco"></div>
+  </div>
+  ${allowCard}
+  ${monthNav()}
+  <div class="kpis">
+    <div class="kpi in"><span>הכנסות</span><b>${money(tot.inc)}</b></div>
+    <div class="kpi out"><span>הוצאות</span><b>${money(tot.exp)}</b></div>
+    <div class="kpi"><span>נשאר</span><b class="${tot.net < 0 ? "neg" : ""}">${money(tot.net)}</b></div>
+  </div>
+  <div class="card">
+    <div class="ch"><h3>לאן הלך הכסף</h3><span class="muted">${bc.length ? money(tot.exp) : ""}</span></div>
+    ${bc.length ? `<div class="bars">${bc.map(x => { const c = cat(x.cat); return `<button class="bar" data-act="catFilter" data-cat="${esc(x.cat)}">
+      <span class="bl"><span class="bi">${c.icon}</span>${esc(c.name)}</span>
+      <span class="bt"><span style="width:${Math.max(4, Math.round(x.sum / max * 100))}%;background:${c.color}"></span></span>
+      <span class="bv">${money(x.sum)}</span></button>`; }).join("")}</div>` : `<div class="empty-s">עוד אין הוצאות ב${C.monthName(S.ym)}</div>`}
+  </div>
+  <div class="card">
+    <div class="ch"><h3>אחרונות</h3><button class="link" data-act="toTx">הכל</button></div>
+    ${recent.length ? `<div class="list">${recent.map(txRow).join("")}</div>` : `<div class="empty-s">עוד אין תנועות. לחצו על + כדי להוסיף, או <button class="link" data-act="import">ייבאו קובץ</button></div>`}
+  </div>`;
+}
+
+function txHTML() {
+  let list = C.monthTx(S.txs, S.ym);
+  const tot = C.totals(list);
+  if (S.filter === EXPENSE || S.filter === INCOME) list = list.filter(t => t.type === S.filter);
+  if (S.filter === "refund") list = list.filter(t => t.type === EXPENSE && t.refund);
+  if (S.filter.startsWith("cat:")) list = list.filter(t => t.cat === S.filter.slice(4));
+  const q = S.q.trim().toLowerCase();
+  if (q) list = C.sortTx(S.txs).filter(t => (t.desc || "").toLowerCase().includes(q) || (t.note || "").toLowerCase().includes(q) || cat(t.cat).name.includes(q) || (t.items || []).some(i => (i.name || "").toLowerCase().includes(q)) || String(t.amount / 100).includes(q));
+  const chips = [["all", "הכל"], [EXPENSE, "הוצאות"], [INCOME, "הכנסות"]];
+  if (refundMode()) chips.push(["refund", "להחזר"]);
+  if (S.filter.startsWith("cat:")) chips.push([S.filter, cat(S.filter.slice(4)).icon + " " + cat(S.filter.slice(4)).name]);
+  return `
+  ${q ? "" : monthNav()}
+  <div class="search"><input id="q" type="search" placeholder="חיפוש בכל התנועות…" value="${esc(S.q)}" autocomplete="off"></div>
+  ${q ? `<div class="muted pad">נמצאו ${list.length} תנועות</div>` : `<div class="chips">${chips.map(([k, l]) => `<button class="chip-btn ${S.filter === k ? "on" : ""}" data-act="filter" data-f="${esc(k)}">${esc(l)}</button>`).join("")}</div>
+  <div class="mini-tot"><span class="in">+${money(tot.inc)}</span><span class="out">-${money(tot.exp)}</span></div>`}
+  <div class="list">${list.length ? groupByDay(list) : `<div class="empty-s">אין תנועות להצגה</div>`}</div>`;
+}
+
+function receiptTabHTML() {
+  if (!al().enabled) return `
+    <div class="card hero-empty">
+      <div class="he-ic">🧾</div>
+      <h2>קבלה חודשית לאבא</h2>
+      <p>הפעילו דמי כיס חודשיים כדי להפיק קבלה מסודרת עם הסכום לטעינה בכרטיס. אפשר לבחור סכום קבוע, או החזר לפי ההוצאות שסימנתם.</p>
+      <button class="btn pri" data-act="allowance">הפעלת דמי כיס</button>
+    </div>`;
+  const m = S.months[S.ym] || {};
+  const r = C.receiptFor(S.txs, S.settings, S.ym);
+  const paid = m.paid || 0;
+  const due = Math.max(0, r.due - paid);
+  const html = receiptHTML({ settings: S.settings, txs: S.txs, ym: S.ym, paid, includeInfo: S.rcInfo, number: m.no ? receiptNumber(S.ym, m.no) : receiptNumber(S.ym, (S.settings.receiptNo || 0) + 1) });
+  return `
+  ${monthNav()}
+  <div class="rc-actions">
+    <button class="btn pri grow" data-act="rcShare">📤 שיתוף לאבא</button>
+    <button class="btn" data-act="rcPdf">PDF</button>
+    <button class="btn" data-act="rcPng">תמונה</button>
+  </div>
+  <label class="switch-row"><span>להוסיף פירוט ${al().mode === "fixed" ? "של ההוצאות שלי" : "של הוצאות שלא להחזר"} (לידיעה)</span><input type="checkbox" id="rcInfo" ${S.rcInfo ? "checked" : ""}><i></i></label>
+  ${refundMode() ? `<button class="btn ghost block" data-act="pickRefunds">סימון הוצאות להחזר (${r.count}/${C.monthTx(S.txs, S.ym).filter(t => t.type === EXPENSE).length})</button>` : ""}
+  <div class="rc-preview"><div class="rc-scale">${html}</div></div>
+  <div class="card paid-card">
+    ${due > 0 ? `<div><b>${esc(S.settings.parent || "אבא")} טען לך?</b><div class="muted">נוסיף הכנסה של ${money(due)} ונסמן שהחודש שולם</div></div>
+      <button class="btn ok" data-act="markPaid">סימון ששולם</button>`
+      : paid ? `<div><b>שולם ✓</b><div class="muted">הועברו ${money(paid)} עבור ${C.monthName(S.ym)}</div></div><button class="btn" data-act="unpay">ביטול סימון</button>`
+        : `<div class="muted">אין סכום לטעינה בחודש הזה</div>`}
+  </div>`;
+}
+
+function moreHTML() {
+  const s = S.settings;
+  return `
+  <div class="card">
+    <h3>פרטים</h3>
+    <label class="fld"><span>השם שלי (מופיע בקבלה)</span><input id="setName" value="${esc(s.name)}" maxlength="40"></label>
+    <label class="fld"><span>הקבלה נשלחת אל</span><input id="setParent" value="${esc(s.parent)}" maxlength="30" placeholder="אבא"></label>
+  </div>
+  <div class="card">
+    <div class="ch"><h3>דמי כיס חודשיים</h3><span class="tag ${al().enabled ? "on" : ""}">${al().enabled ? (al().mode === "expenses" ? "לפי הוצאות" : "קבוע " + money(al().amount)) : "כבוי"}</span></div>
+    <p class="muted">${al().enabled ? (al().mode === "expenses" ? "בכל הוצאה מסמנים אם מגיע עליה החזר, ובסוף החודש הקבלה מסכמת אותן." : "בכל חודש מגיע סכום קבוע, והקבלה מבקשת אותו.") : "כבוי. הפעילו כדי לקבל קבלה חודשית לאבא."}</p>
+    <button class="btn block" data-act="allowance">הגדרות דמי כיס</button>
+  </div>
+  <div class="card">
+    <h3>קטגוריות</h3>
+    <div class="cat-grid">${cats().map(c => `<span class="cat-pill" style="--c:${c.color}">${c.icon} ${esc(c.name)}</span>`).join("")}</div>
+    <button class="btn block" data-act="cats">עריכת קטגוריות</button>
+  </div>
+  <div class="card">
+    <h3>ייבוא וייצוא</h3>
+    <p class="muted">אפשר לייבא דפי חיוב PDF של כאל, ייצוא הודעות SMS מהבנק או מחברת האשראי, גיבוי של Money Manager, קבצי Excel/CSV, או גיבוי של האפליקציה. לפני הייבוא תראו את כל התנועות ותבחרו מה להכניס, וכפילויות יסומנו.</p>
+    <button class="btn pri block" data-act="import">📥 ייבוא קובץ</button>
+    <div class="btns"><button class="btn grow" data-act="expCsv">ייצוא ל-Excel (CSV)</button><button class="btn grow" data-act="expJson">גיבוי מלא (JSON)</button></div>
+  </div>
+  <div class="card">
+    <h3>חשבון</h3>
+    <div class="muted">${esc(S.user.email || "")} · ${S.txs.length} תנועות</div>
+    <div class="btns"><button class="btn grow" data-act="logout">התנתקות</button><button class="btn danger grow" data-act="wipe">מחיקת כל הנתונים</button></div>
+  </div>
+  <div class="foot muted">כרטיס · הנתונים שמורים בחשבון שלך ורק את/ה רואה אותם</div>`;
+}
+
+// ---------------------------------------------------------------------
+//  אירועים
+// ---------------------------------------------------------------------
+function bindView() {
+  const v = $("view");
+  v.onclick = async e => {
+    const el = e.target.closest("[data-act]");
+    if (!el) return;
+    const a = el.dataset.act;
+    if (a === "m+") { S.ym = C.addMonths(S.ym, 1); render(); }
+    else if (a === "m-") { S.ym = C.addMonths(S.ym, -1); render(); }
+    else if (a === "edit") editTx(S.txs.find(t => t.id === el.dataset.id));
+    else if (a === "toTx") { S.filter = "all"; go("tx"); }
+    else if (a === "toReceipt") go("receipt");
+    else if (a === "catFilter") { S.filter = "cat:" + el.dataset.cat; go("tx"); }
+    else if (a === "filter") { S.filter = el.dataset.f; render(); }
+    else if (a === "import") $("fileIn").click();
+    else if (a === "allowance") allowanceSheet();
+    else if (a === "cats") catsSheet();
+    else if (a === "expCsv") download(new Blob([C.toCSV(S.txs, S.settings)], { type: "text/csv;charset=utf-8" }), `card-${C.todayStr()}.csv`);
+    else if (a === "expJson") exportJson();
+    else if (a === "logout") logout();
+    else if (a === "wipe") wipe();
+    else if (a === "rcShare" || a === "rcPdf" || a === "rcPng") exportReceipt(a, el);
+    else if (a === "markPaid") markPaid();
+    else if (a === "unpay") unpay();
+    else if (a === "pickRefunds") pickRefunds();
+  };
+  const q = $("q");
+  if (q) {
+    q.oninput = () => { S.q = q.value; const pos = q.selectionStart; render(); const n = $("q"); n.focus(); n.setSelectionRange(pos, pos); };
+  }
+  const rcInfo = $("rcInfo");
+  if (rcInfo) rcInfo.onchange = () => { S.rcInfo = rcInfo.checked; render(); };
+  const sn = $("setName"), sp = $("setParent");
+  if (sn) sn.onchange = () => updateDoc(userRef(), { name: sn.value.trim().slice(0, 40) }).then(() => toast("נשמר")).catch(fail);
+  if (sp) sp.onchange = () => updateDoc(userRef(), { parent: sp.value.trim().slice(0, 30) || "אבא" }).then(() => toast("נשמר")).catch(fail);
+}
+
+// ---------------------------------------------------------------------
+//  הוספה / עריכה של תנועה
+// ---------------------------------------------------------------------
+function editTx(t) {
+  const isNew = !t;
+  const d = t ? { ...t, items: (t.items || []).map(i => ({ ...i })) } : {
+    type: EXPENSE, amount: 0, date: C.todayStr(),
+    cat: "", desc: "", note: "", refund: !!al().refundDefault, items: []
+  };
+  let catTouched = !isNew;
+  const descs = [...new Set(C.sortTx(S.txs).map(x => x.desc).filter(Boolean))].slice(0, 200);
+  const s = sheet(`
+    <div class="seg" id="tType"><button data-act="type" data-v="expense" class="${d.type === EXPENSE ? "on" : ""}">הוצאה</button><button data-act="type" data-v="income" class="${d.type === INCOME ? "on" : ""}">הכנסה</button></div>
+    <div class="amt"><span>₪</span><input id="tAmt" inputmode="decimal" placeholder="0" value="${d.amount ? (d.amount / 100) : ""}" ${isNew ? "autofocus" : ""}></div>
+    <label class="fld"><span>תיאור</span><input id="tDesc" list="descList" value="${esc(d.desc)}" maxlength="120" placeholder="למשל: פלאפל עם החבר'ה"></label>
+    <datalist id="descList">${descs.map(x => `<option value="${esc(x)}">`).join("")}</datalist>
+    <div class="fld"><span>קטגוריה</span><div class="cat-pick" id="tCats"></div></div>
+    <div class="row2">
+      <label class="fld"><span>תאריך</span><input id="tDate" type="date" value="${d.date}"></label>
+    </div>
+    <label class="switch-row ${d.type === EXPENSE && refundMode() ? "" : "hidden"}" id="tRefundRow"><span>מגיע לי החזר על זה</span><input type="checkbox" id="tRefund" ${d.refund ? "checked" : ""}><i></i></label>
+    <details class="items" id="tItemsBox" ${d.items.length ? "open" : ""}><summary>פירוט מוצרים <span class="muted" id="tItemsSum"></span></summary>
+      <div id="tItems"></div>
+      <div class="btns"><button class="btn sm" data-act="addItem">+ מוצר</button><button class="btn sm ghost hidden" id="useSum" data-act="useSum">להשתמש בסכום הפירוט</button></div>
+    </details>
+    <label class="fld"><span>הערה (לא חובה)</span><textarea id="tNote" rows="2" maxlength="500">${esc(d.note || "")}</textarea></label>
+    <div class="btns">
+      <button class="btn pri grow" data-act="save">${isNew ? "הוספה" : "שמירה"}</button>
+      ${isNew ? "" : `<button class="btn danger" data-act="del">מחיקה</button>`}
+    </div>`, async (act, el, root, close) => {
+    if (act === "type") {
+      d.type = el.dataset.v;
+      root.querySelectorAll("#tType button").forEach(b => b.classList.toggle("on", b.dataset.v === d.type));
+      if (!cats(d.type).some(c => c.id === d.cat)) { d.cat = ""; catTouched = false; autoCat(); }
+      drawCats();
+      root.querySelector("#tRefundRow").classList.toggle("hidden", !(d.type === EXPENSE && refundMode()));
+    } else if (act === "cat") { d.cat = el.dataset.id; catTouched = true; drawCats(); }
+    else if (act === "addItem") { readItems(); d.items.push({ name: "", qty: 1, price: 0 }); drawItems(true); }
+    else if (act === "delItem") { readItems(); d.items.splice(Number(el.dataset.i), 1); drawItems(); }
+    else if (act === "useSum") { readItems(); const sum = itemsSum(); if (sum) root.querySelector("#tAmt").value = sum / 100; }
+    else if (act === "save") {
+      readItems();
+      const amount = C.toAgorot(root.querySelector("#tAmt").value);
+      const desc = root.querySelector("#tDesc").value.trim();
+      const date = root.querySelector("#tDate").value;
+      if (!amount || isNaN(amount) || amount <= 0) return toast("צריך סכום");
+      if (amount > 10000000) return toast("הסכום גדול מדי");
+      if (!C.validDate(date)) return toast("תאריך לא תקין");
+      if (!d.cat) d.cat = C.autoCategory(desc, { type: d.type, rules: S.settings.rules, cats: cats() });
+      const items = d.items.filter(i => i.name.trim()).map(i => ({ name: i.name.trim().slice(0, 80), qty: Math.max(1, Math.min(999, Math.round(i.qty || 1))), price: Math.max(0, Math.round(i.price || 0)) })).slice(0, 50);
+      const data = {
+        type: d.type, amount, date, cat: d.cat, desc: desc.slice(0, 120), note: root.querySelector("#tNote").value.trim().slice(0, 500),
+        refund: d.type === EXPENSE ? root.querySelector("#tRefund").checked : false, items, u: Date.now()
+      };
+      const ref = isNew ? doc(txCol()) : doc(txCol(), t.id);
+      if (isNew) { data.t = Date.now(); data.src = "manual"; }
+      close();
+      try {
+        if (isNew) await setDoc(ref, data); else await updateDoc(ref, data);
+        // לומדים: התיאור הזה שייך לקטגוריה הזו
+        const auto = C.autoCategory(desc, { type: d.type, cats: cats() });
+        const key = C.normDesc(desc);
+        if (desc && catTouched && auto !== d.cat && S.settings.rules?.[key] !== d.cat && Object.keys(S.settings.rules || {}).length < 400)
+          updateDoc(userRef(), new FieldPath("rules", key), d.cat).catch(() => {});
+        if (date.slice(0, 7) !== S.ym) { S.ym = date.slice(0, 7); render(); }
+        toast(isNew ? "נוסף" : "נשמר");
+      } catch (e) { fail(e); }
+    } else if (act === "del") {
+      close();
+      try {
+        await deleteDoc(doc(txCol(), t.id));
+        const { id, ...rest } = t;
+        toast("נמחק", 5000, { label: "ביטול", run: () => setDoc(doc(txCol(), id), rest).catch(fail) });
+      } catch (e) { fail(e); }
+    }
+  });
+  const root = s.root;
+  function autoCat() {
+    if (catTouched) return;
+    const desc = root.querySelector("#tDesc").value;
+    d.cat = desc.trim() ? C.autoCategory(desc, { type: d.type, rules: S.settings.rules, cats: cats() }) : "";
+    if (d.cat === "other" || d.cat === "other_in") d.cat = desc.trim().length > 2 ? d.cat : "";
+    drawCats();
+  }
+  function drawCats() {
+    root.querySelector("#tCats").innerHTML = cats(d.type).map(c => `<button data-act="cat" data-id="${esc(c.id)}" class="${d.cat === c.id ? "on" : ""}" style="--c:${c.color}"><span>${c.icon}</span>${esc(c.name)}</button>`).join("");
+  }
+  const itemsSum = () => d.items.reduce((s, i) => s + (i.price || 0) * (i.qty || 1), 0);
+  function readItems() {
+    root.querySelectorAll(".item-row").forEach((r, i) => {
+      if (!d.items[i]) return;
+      d.items[i].name = r.querySelector(".it-n").value;
+      d.items[i].qty = Number(r.querySelector(".it-q").value) || 1;
+      const p = C.toAgorot(r.querySelector(".it-p").value); d.items[i].price = isNaN(p) ? 0 : p;
+    });
+  }
+  function drawItems(focusLast) {
+    root.querySelector("#tItems").innerHTML = d.items.map((i, k) => `<div class="item-row">
+      <input class="it-n" placeholder="מוצר" value="${esc(i.name)}" maxlength="80">
+      <input class="it-q" type="number" min="1" max="999" value="${i.qty || 1}" aria-label="כמות">
+      <input class="it-p" inputmode="decimal" placeholder="מחיר" value="${i.price ? i.price / 100 : ""}" aria-label="מחיר ליחידה">
+      <button class="icon-btn sm" data-act="delItem" data-i="${k}" aria-label="הסרה">✕</button></div>`).join("");
+    sumLabel();
+    if (focusLast) { const ins = root.querySelectorAll(".item-row .it-n"); ins[ins.length - 1]?.focus(); }
+  }
+  function sumLabel() {
+    readItems();
+    const sum = itemsSum();
+    root.querySelector("#tItemsSum").textContent = d.items.length ? `(${d.items.length}${sum ? " · " + money(sum) : ""})` : "";
+    root.querySelector("#useSum").classList.toggle("hidden", !sum || sum === C.toAgorot(root.querySelector("#tAmt").value));
+  }
+  root.querySelector("#tItems").addEventListener("input", sumLabel);
+  root.querySelector("#tAmt").addEventListener("input", sumLabel);
+  root.querySelector("#tDesc").addEventListener("input", autoCat);
+  root.querySelector("#tAmt").addEventListener("keydown", e => { if (e.key === "Enter") root.querySelector("#tDesc").focus(); });
+  drawCats(); drawItems();
+}
+
+// ---------------------------------------------------------------------
+//  דמי כיס
+// ---------------------------------------------------------------------
+function allowanceSheet() {
+  const a = { enabled: false, mode: "fixed", amount: 0, refundDefault: true, ...al() };
+  const s = sheet(`
+    <h2>דמי כיס חודשיים</h2>
+    <label class="switch-row"><span><b>להפעיל דמי כיס</b></span><input type="checkbox" id="aOn" ${a.enabled ? "checked" : ""}><i></i></label>
+    <div id="aBody" class="${a.enabled ? "" : "dim"}">
+      <div class="opts">
+        <button class="opt ${a.mode === "fixed" ? "on" : ""}" data-act="mode" data-v="fixed"><b>💰 סכום קבוע</b><span>כל חודש אותו סכום, לא משנה על מה הוצאתי</span></button>
+        <button class="opt ${a.mode === "expenses" ? "on" : ""}" data-act="mode" data-v="expenses"><b>🧾 לפי ההוצאות שלי</b><span>בכל הוצאה מסמנים אם מגיע עליה החזר, ובסוף החודש מקבלים את הסכום שלהן</span></button>
+      </div>
+      <label class="fld ${a.mode === "fixed" ? "" : "hidden"}" id="aAmtF"><span>סכום חודשי</span><div class="amt sm"><span>₪</span><input id="aAmt" inputmode="decimal" value="${a.amount ? a.amount / 100 : ""}" placeholder="0"></div></label>
+      <label class="switch-row ${a.mode === "expenses" ? "" : "hidden"}" id="aDefF"><span>הוצאה חדשה מסומנת כ"מגיע החזר" כברירת מחדל</span><input type="checkbox" id="aDef" ${a.refundDefault ? "checked" : ""}><i></i></label>
+    </div>
+    <div class="btns"><button class="btn pri grow" data-act="save">שמירה</button><button class="btn" data-act="close">ביטול</button></div>`,
+    async (act, el, root, close) => {
+      if (act === "mode") {
+        a.mode = el.dataset.v;
+        root.querySelectorAll(".opt").forEach(b => b.classList.toggle("on", b.dataset.v === a.mode));
+        root.querySelector("#aAmtF").classList.toggle("hidden", a.mode !== "fixed");
+        root.querySelector("#aDefF").classList.toggle("hidden", a.mode !== "expenses");
+      } else if (act === "save") {
+        a.enabled = root.querySelector("#aOn").checked;
+        const amt = C.toAgorot(root.querySelector("#aAmt").value);
+        a.amount = isNaN(amt) ? 0 : Math.max(0, Math.min(amt, 10000000));
+        a.refundDefault = root.querySelector("#aDef").checked;
+        if (a.enabled && a.mode === "fixed" && !a.amount) return toast("צריך סכום חודשי");
+        close();
+        updateDoc(userRef(), { allowance: a }).then(() => toast("נשמר")).catch(fail);
+      }
+    });
+  s.root.querySelector("#aOn").onchange = e => s.root.querySelector("#aBody").classList.toggle("dim", !e.target.checked);
+}
+
+// סימון מהיר של הוצאות החודש: מגיע החזר או לא
+function pickRefunds() {
+  const list = C.sortTx(C.monthTx(S.txs, S.ym).filter(t => t.type === EXPENSE));
+  const sel = new Map(list.map(t => [t.id, !!t.refund]));
+  const sum = () => list.filter(t => sel.get(t.id)).reduce((s, t) => s + t.amount, 0);
+  const s = sheet(`<h2>מה מגיע לי להחזר? · ${C.monthName(S.ym)}</h2>
+    <div class="btns"><button class="btn sm" data-act="all">הכל</button><button class="btn sm" data-act="none">כלום</button><span class="grow"></span><b id="pSum"></b></div>
+    <div class="pick-list">${list.map(t => { const c = cat(t.cat); return `<label class="pick"><input type="checkbox" data-id="${t.id}" ${sel.get(t.id) ? "checked" : ""}><span class="tx-ic sm" style="--c:${c.color}">${c.icon}</span><span class="grow"><b>${esc(t.desc || c.name)}</b><small>${C.fmtDateShort(t.date)} · ${esc(c.name)}</small></span><span>${money(t.amount)}</span></label>`; }).join("") || `<div class="empty-s">אין הוצאות בחודש הזה</div>`}</div>
+    <div class="btns"><button class="btn pri grow" data-act="save">שמירה</button><button class="btn" data-act="close">ביטול</button></div>`,
+    async (act, el, root, close) => {
+      if (act === "all" || act === "none") { root.querySelectorAll(".pick input").forEach(i => { i.checked = act === "all"; sel.set(i.dataset.id, i.checked); }); upd(); }
+      if (act === "save") {
+        close();
+        const changed = list.filter(t => !!t.refund !== sel.get(t.id));
+        for (let i = 0; i < changed.length; i += 400) {
+          const b = writeBatch(db);
+          changed.slice(i, i + 400).forEach(t => b.update(doc(txCol(), t.id), { refund: sel.get(t.id), u: Date.now() }));
+          await b.commit().catch(fail);
+        }
+        toast(changed.length ? `עודכנו ${changed.length} הוצאות` : "לא היה שינוי");
+      }
+    }, { wide: true });
+  const upd = () => (s.root.querySelector("#pSum").textContent = "להחזר: " + money(sum()));
+  s.root.querySelector(".pick-list").addEventListener("change", e => { if (e.target.dataset.id) { sel.set(e.target.dataset.id, e.target.checked); upd(); } });
+  upd();
+}
+
+// ---------------------------------------------------------------------
+//  קבלה: ייצוא, שיתוף וסימון ששולם
+// ---------------------------------------------------------------------
+async function receiptNo() {
+  const m = S.months[S.ym] || {};
+  if (m.no) return m.no;
+  const no = (S.settings.receiptNo || 0) + 1;
+  const b = writeBatch(db);
+  b.set(monthRef(S.ym), { no }, { merge: true });
+  b.update(userRef(), { receiptNo: no });
+  await b.commit();
+  return no;
+}
+async function exportReceipt(kind, btn) {
+  const old = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = `<span class="spin sm"></span>`;
+  try {
+    const no = await receiptNo().catch(() => (S.settings.receiptNo || 0) + 1);
+    const number = receiptNumber(S.ym, no);
+    const html = receiptHTML({ settings: S.settings, txs: S.txs, ym: S.ym, paid: S.months[S.ym]?.paid || 0, includeInfo: S.rcInfo, number });
+    const base = `קבלה ${C.monthName(S.ym)}${S.settings.name ? " - " + S.settings.name : ""}`.replace(/[\\/:*?"<>|]/g, "");
+    if (kind === "rcPng") { download(await receiptPNG(html), base + ".png"); }
+    else if (kind === "rcPdf") { download(await receiptPDF(html), base + ".pdf"); }
+    else {
+      const blob = await receiptPDF(html);
+      const due = Math.max(0, C.receiptFor(S.txs, S.settings, S.ym).due - (S.months[S.ym]?.paid || 0));
+      const text = `היי ${S.settings.parent || "אבא"}, מצורפת הקבלה ל${C.monthName(S.ym)}. לטעינה בכרטיס: ${money2(due)} 🙏`;
+      if (!(await shareFile(blob, base + ".pdf", text))) { download(blob, base + ".pdf"); toast("השיתוף לא נתמך כאן, הקובץ ירד למכשיר"); }
+    }
+  } catch (e) { console.error(e); toast("לא הצלחתי להפיק את הקבלה: " + (e.message || e), 4000); }
+  finally { btn.disabled = false; btn.innerHTML = old; }
+}
+async function markPaid() {
+  const r = C.receiptFor(S.txs, S.settings, S.ym);
+  const m = S.months[S.ym] || {};
+  const due = Math.max(0, r.due - (m.paid || 0));
+  if (!due) return;
+  const ok = await confirmSheet(`${S.settings.parent || "אבא"} טען ${money2(due)}?`, `תתווסף הכנסה "${al().mode === "expenses" ? "החזר הוצאות" : "דמי כיס"} ${C.monthName(S.ym)}" עם התאריך של היום.`, "כן, התקבל");
+  if (!ok) return;
+  const ref = doc(txCol());
+  const catId = cats(INCOME).some(c => c.id === (al().mode === "expenses" ? "refund" : "allowance")) ? (al().mode === "expenses" ? "refund" : "allowance") : (cats(INCOME)[0]?.id || "other_in");
+  const b = writeBatch(db);
+  b.set(ref, { type: INCOME, amount: due, date: C.todayStr(), cat: catId, desc: `${al().mode === "expenses" ? "החזר הוצאות" : "דמי כיס"} ${C.monthName(S.ym)}`, note: "", refund: false, items: [], t: Date.now(), u: Date.now(), src: "paid" });
+  b.set(monthRef(S.ym), { paid: (m.paid || 0) + due, paidAt: Date.now(), paidTx: [...(m.paidTx || []), ref.id].slice(-20) }, { merge: true });
+  b.commit().then(() => toast("מעולה! סומן ששולם 🎉")).catch(fail);
+}
+async function unpay() {
+  const m = S.months[S.ym] || {};
+  const ok = await confirmSheet("לבטל את סימון התשלום?", "גם ההכנסה שנוספה אוטומטית תימחק.", "ביטול הסימון", true);
+  if (!ok) return;
+  const b = writeBatch(db);
+  for (const id of m.paidTx || []) if (S.txs.some(t => t.id === id)) b.delete(doc(txCol(), id));
+  b.set(monthRef(S.ym), { paid: 0, paidAt: 0, paidTx: [] }, { merge: true });
+  b.commit().then(() => toast("בוטל")).catch(fail);
+}
+
+// ---------------------------------------------------------------------
+//  קטגוריות
+// ---------------------------------------------------------------------
+function catsSheet() {
+  let type = EXPENSE;
+  const s = sheet(`<h2>קטגוריות</h2>
+    <div class="seg" id="cType"><button data-act="ct" data-v="expense" class="on">הוצאות</button><button data-act="ct" data-v="income">הכנסות</button></div>
+    <div id="cList" class="cat-list"></div>
+    <button class="btn block" data-act="add">+ קטגוריה חדשה</button>`,
+    async (act, el, root) => {
+      if (act === "ct") { type = el.dataset.v; root.querySelectorAll("#cType button").forEach(b => b.classList.toggle("on", b.dataset.v === type)); draw(); }
+      else if (act === "add") catEdit(null, type, draw);
+      else if (act === "ced") catEdit(cats().find(c => c.id === el.dataset.id), type, draw);
+    });
+  function draw() {
+    const used = id => S.txs.filter(t => t.cat === id).length;
+    s.root.querySelector("#cList").innerHTML = cats(type).map(c => `<button class="cat-row" data-act="ced" data-id="${esc(c.id)}"><span class="tx-ic" style="--c:${c.color}">${c.icon}</span><span class="grow">${esc(c.name)}</span><span class="muted">${used(c.id) || ""}</span><span class="muted">✎</span></button>`).join("");
+  }
+  draw();
+}
+function catEdit(c, type, after) {
+  const isNew = !c;
+  const d = c ? { ...c } : { id: "c" + Date.now().toString(36), name: "", icon: "⭐", color: C.CAT_COLORS[cats(type).length % C.CAT_COLORS.length], type };
+  const s = sheet(`<h2>${isNew ? "קטגוריה חדשה" : "עריכת קטגוריה"}</h2>
+    <label class="fld"><span>שם</span><input id="cName" value="${esc(d.name)}" maxlength="24" autofocus></label>
+    <div class="fld"><span>אייקון</span><div class="icon-grid">${C.CAT_ICONS.map(i => `<button data-act="ic" data-v="${i}" class="${i === d.icon ? "on" : ""}">${i}</button>`).join("")}</div></div>
+    <div class="fld"><span>צבע</span><div class="color-grid">${C.CAT_COLORS.map(x => `<button data-act="col" data-v="${x}" class="${x === d.color ? "on" : ""}" style="background:${x}" aria-label="צבע"></button>`).join("")}</div></div>
+    <div class="btns"><button class="btn pri grow" data-act="save">שמירה</button>${isNew ? "" : `<button class="btn danger" data-act="del">מחיקה</button>`}</div>`,
+    async (act, el, root, close) => {
+      if (act === "ic") { d.icon = el.dataset.v; root.querySelectorAll(".icon-grid button").forEach(b => b.classList.toggle("on", b.dataset.v === d.icon)); }
+      else if (act === "col") { d.color = el.dataset.v; root.querySelectorAll(".color-grid button").forEach(b => b.classList.toggle("on", b.dataset.v === d.color)); }
+      else if (act === "save") {
+        d.name = root.querySelector("#cName").value.trim().slice(0, 24);
+        if (!d.name) return toast("צריך שם");
+        const list = cats().map(x => (x.id === d.id ? d : x));
+        if (isNew) list.push(d);
+        if (list.length > 60) return toast("יותר מדי קטגוריות");
+        close();
+        await updateDoc(userRef(), { cats: list }).catch(fail);
+        setTimeout(after, 50);
+      } else if (act === "del") {
+        const fallback = cats(d.type).find(x => x.id !== d.id && /^other/.test(x.id)) || cats(d.type).find(x => x.id !== d.id);
+        if (!fallback) return toast("צריך להשאיר לפחות קטגוריה אחת");
+        const n = S.txs.filter(t => t.cat === d.id);
+        if (!(await confirmSheet(`למחוק את "${d.name}"?`, n.length ? `${n.length} תנועות יעברו ל"${fallback.name}".` : "", "מחיקה", true))) return;
+        close();
+        try {
+          for (let i = 0; i < n.length; i += 400) { const b = writeBatch(db); n.slice(i, i + 400).forEach(t => b.update(doc(txCol(), t.id), { cat: fallback.id })); await b.commit(); }
+          await updateDoc(userRef(), { cats: cats().filter(x => x.id !== d.id) });
+          setTimeout(after, 50);
+        } catch (e) { fail(e); }
+      }
+    });
+}
+
+// ---------------------------------------------------------------------
+//  ייבוא
+// ---------------------------------------------------------------------
+$("fileIn").onchange = async e => {
+  const files = [...e.target.files]; e.target.value = "";
+  if (!files.length) return;
+  const wait = sheet(`<div class="loading-box"><div class="spin"></div><div>קורא ${files.length > 1 ? files.length + " קבצים" : "את הקובץ"}…</div></div>`);
+  const items = [], errors = [];
+  let smsBalance = null;
+  for (const f of files) {
+    try {
+      const r = await parseFile(f.name, new Uint8Array(await f.arrayBuffer()), { cats: cats(), rules: S.settings.rules || {} });
+      for (const it of r.items) { it.file = f.name; items.push(it); }
+      if (r.lastBalance != null) smsBalance = r.lastBalance;
+    } catch (err) { console.error(err); errors.push(`${f.name}: ${err.message || err}`); }
+  }
+  wait.close();
+  if (!items.length) return sheet(`<h2>לא יובא כלום</h2><p class="sub">${errors.map(esc).join("<br>")}</p><div class="btns"><button class="btn grow" data-act="close">סגירה</button></div>`);
+  // מיון לפי תאריך, וסימון כפילויות מול מה שכבר קיים ובין הקבצים
+  items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  C.markDups(items, S.txs);
+  for (const it of items) {
+    it.on = !it.dup;
+    if (it.type === EXPENSE && it.refund === undefined) it.refund = !!al().refundDefault;
+  }
+  importPreview(items, errors, smsBalance);
+};
+function importPreview(items, errors, smsBalance) {
+  const showRefund = refundMode();
+  let adj = false;
+  const catOpts = type => cats(type).map(c => `<option value="${esc(c.id)}">${c.icon} ${esc(c.name)}</option>`).join("");
+  const s = sheet(`<h2>ייבוא ${items.length} תנועות</h2>
+    ${errors.length ? `<div class="warn">${errors.map(esc).join("<br>")}</div>` : ""}
+    <div class="imp-sum" id="iSum"></div>
+    <div class="btns"><button class="btn sm" data-act="all">סימון הכל</button><button class="btn sm" data-act="none">ביטול הכל</button><button class="btn sm" data-act="nodup">בלי כפולים</button></div>
+    <div class="imp-list">${items.map((it, i) => `<div class="imp ${it.dup ? "is-dup" : ""}" data-i="${i}">
+      <input type="checkbox" class="ion" ${it.on ? "checked" : ""} aria-label="לייבא">
+      <div class="grow">
+        <div class="imp-t"><b>${esc(it.desc || "—")}</b><span class="tx-a ${it.type}">${it.type === INCOME ? "+" : "-"}${money(it.amount)}</span></div>
+        <div class="imp-m"><span>${C.fmtDate(it.date)}</span><span class="src">${esc(it.srcName || "")}</span>${it.dup ? `<span class="dup">⚠ ${esc(it.dup)}</span>` : ""}</div>
+        <div class="imp-c"><select class="icat">${catOpts(it.type)}</select>${showRefund && it.type === EXPENSE ? `<label class="rf-l"><input type="checkbox" class="irf" ${it.refund ? "checked" : ""}> להחזר</label>` : ""}</div>
+      </div></div>`).join("")}</div>
+    <div class="btns sticky"><button class="btn pri grow" data-act="go" id="iGo">ייבוא</button><button class="btn" data-act="close">ביטול</button></div>`,
+    async (act, el, root, close) => {
+      if (act === "all" || act === "none" || act === "nodup") {
+        items.forEach((it, i) => { it.on = act === "all" || (act === "nodup" && !it.dup); root.querySelector(`.imp[data-i="${i}"] .ion`).checked = it.on; });
+        upd();
+      } else if (act === "go") {
+        const sel = items.filter(it => it.on);
+        if (!sel.length) return toast("לא נבחרו תנועות");
+        if (adj && smsBalance != null) {
+          const diff = smsBalance - (C.balance(S.txs) + C.totals(sel).net);
+          if (diff) {
+            const dates = sel.map(x => x.date).sort();
+            // חסר כסף בהתחלה = טעינות ישנות; עודף = חיובים שלא דווחו
+            sel.push(diff > 0
+              ? { type: INCOME, amount: diff, date: dates[0], desc: "יתרת פתיחה / טעינות שלא מופיעות בקבצים", cat: cats(INCOME).some(c => c.id === "load") ? "load" : "other_in", src: "adjust", key: "" }
+              : { type: EXPENSE, amount: -diff, date: dates[dates.length - 1], desc: "השלמה ליתרת הכרטיס (חיובים שלא דווחו)", cat: "other", refund: false, src: "adjust", key: "" });
+          }
+        }
+        el.disabled = true; el.innerHTML = `<span class="spin sm"></span>`;
+        try {
+          const now = Date.now();
+          for (let i = 0; i < sel.length; i += 400) {
+            const b = writeBatch(db);
+            sel.slice(i, i + 400).forEach((it, k) => {
+              const data = {
+                type: it.type, amount: it.amount, date: it.date, cat: it.cat || (it.type === INCOME ? "other_in" : "other"),
+                desc: String(it.desc || "").slice(0, 120), note: String(it.note || "").slice(0, 500), refund: it.type === EXPENSE ? !!it.refund : false,
+                items: Array.isArray(it.items) ? it.items.slice(0, 50) : [], key: String(it.key || "").slice(0, 120), src: String(it.src || "import").slice(0, 20), t: now + i + k, u: now
+              };
+              b.set(doc(txCol()), data);
+            });
+            await b.commit();
+          }
+          close();
+          toast(`יובאו ${sel.length} תנועות ✓`);
+          const last = sel.map(x => x.date).sort().pop().slice(0, 7);
+          S.ym = last; go("tx");
+        } catch (e) { el.disabled = false; el.textContent = "ייבוא"; fail(e); }
+      }
+    }, { wide: true, cls: "imp-sheet" });
+  const root = s.root;
+  root.querySelectorAll(".imp").forEach(row => { const it = items[row.dataset.i]; row.querySelector(".icat").value = cats(it.type).some(c => c.id === it.cat) ? it.cat : cats(it.type).slice(-1)[0]?.id; it.cat = row.querySelector(".icat").value; });
+  root.querySelector(".imp-list").addEventListener("change", e => {
+    const row = e.target.closest(".imp"); if (!row) return;
+    const it = items[row.dataset.i];
+    if (e.target.classList.contains("ion")) it.on = e.target.checked;
+    if (e.target.classList.contains("icat")) it.cat = e.target.value;
+    if (e.target.classList.contains("irf")) it.refund = e.target.checked;
+    upd();
+  });
+  function upd() {
+    const sel = items.filter(it => it.on);
+    const t = C.totals(sel);
+    const after = C.balance(S.txs) + t.net;
+    root.querySelector("#iSum").innerHTML = `<div><span>נבחרו</span><b>${sel.length}</b></div><div><span>הכנסות</span><b class="in">${money(t.inc)}</b></div><div><span>הוצאות</span><b class="out">${money(t.exp)}</b></div><div><span>יתרה אחרי</span><b>${money(after)}</b></div>`
+      + (smsBalance != null ? `<p class="muted full">לפי ההודעה האחרונה, היתרה בכרטיס היא ${money(smsBalance)}${after !== smsBalance ? `, כלומר הפרש של ${money(smsBalance - after, { sign: true })}. ייתכן שחסרות טעינות מלפני ההודעות הראשונות, או חיובים שלא נשלחה עליהם הודעה.` : " ✓"}</p>
+        ${after !== smsBalance ? `<label class="switch-row full"><span>להוסיף תנועת השלמה של ${money(Math.abs(smsBalance - after))} כדי שהיתרה תתאים</span><input type="checkbox" id="iAdj" ${adj ? "checked" : ""}><i></i></label>` : ""}` : "");
+    const a = root.querySelector("#iAdj");
+    if (a) a.onchange = () => { adj = a.checked; };
+    root.querySelector("#iGo").textContent = `ייבוא ${sel.length} תנועות`;
+  }
+  upd();
+}
+
+// ---------------------------------------------------------------------
+//  ייצוא ומחיקה
+// ---------------------------------------------------------------------
+function exportJson() {
+  const { email, ...settings } = S.settings;
+  const data = { app: "card", v: 1, exportedAt: new Date().toISOString(), settings, months: S.months, tx: C.sortTx(S.txs).reverse() };
+  download(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }), `card-backup-${C.todayStr()}.json`);
+}
+async function wipe() {
+  if (!(await confirmSheet("למחוק את כל הנתונים?", `${S.txs.length} תנועות, הקטגוריות וההגדרות יימחקו לצמיתות. כדאי להוריד קודם גיבוי.`, "מחיקה לצמיתות", true))) return;
+  try {
+    const docs = [...S.txs.map(t => doc(txCol(), t.id)), ...Object.keys(S.months).map(monthRef)];
+    for (let i = 0; i < docs.length; i += 400) { const b = writeBatch(db); docs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
+    await setDoc(userRef(), { ...C.defaultSettings(S.settings.name), email: S.user.email || "", created: Date.now() });
+    toast("הכל נמחק");
+  } catch (e) { fail(e); }
+}

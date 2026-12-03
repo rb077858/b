@@ -1,0 +1,62 @@
+// בדיקות לחוקים של "כרטיס" (cd_*)
+import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, writeBatch } from 'firebase/firestore';
+import fs from 'fs';
+const env = await initializeTestEnvironment({ projectId: 'demo-cd', firestore: { host: '127.0.0.1', port: 8089, rules: fs.readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8') } });
+let pass = 0, fail = 0;
+const T = async (name, p) => { try { await p; pass++; console.log('  ok  ', name); } catch (e) { fail++; console.log('  FAIL', name, '\n       ', String(e.message).split('\n')[0]); } };
+const ok = (n, p) => T(n, assertSucceeds(p)), no = (n, p) => T(n, assertFails(p));
+const g = { firebase: { sign_in_provider: 'google.com' }, email_verified: true };
+const A = env.authenticatedContext('uA', { email: 'a@x.com', ...g }).firestore();
+const B = env.authenticatedContext('uB', { email: 'b@x.com', ...g }).firestore();
+const AN = env.authenticatedContext('uA', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+const anon = env.unauthenticatedContext().firestore();
+const user = (o = {}) => ({ name: 'ראם', parent: 'אבא', cats: [{ id: 'eat', name: 'אוכל', icon: '🍔', type: 'expense', color: '#000' }], allowance: { enabled: true, mode: 'expenses', amount: 0, refundDefault: true }, rules: {}, receiptNo: 0, email: 'a@x.com', created: 1, ...o });
+const tx = (o = {}) => ({ type: 'expense', amount: 2200, date: '2026-11-24', cat: 'eat', desc: 'לחם משה', note: '', refund: true, items: [{ name: 'פיצה', qty: 1, price: 2200 }], key: '', src: 'manual', t: 1, u: 1, ...o });
+
+console.log('--- cd_users');
+await ok('create own profile', setDoc(doc(A, 'cd_users/uA'), user()));
+await no('create someone else profile', setDoc(doc(A, 'cd_users/uB'), user()));
+await no('anonymous sign-in cannot create', setDoc(doc(AN, 'cd_users/uA'), user()));
+await no('unknown field', setDoc(doc(A, 'cd_users/uA'), user({ admin: true })));
+await no('bad allowance mode', updateDoc(doc(A, 'cd_users/uA'), { allowance: { enabled: true, mode: 'all', amount: 0, refundDefault: true } }));
+await no('negative allowance', updateDoc(doc(A, 'cd_users/uA'), { allowance: { enabled: true, mode: 'fixed', amount: -5, refundDefault: true } }));
+await ok('update allowance', updateDoc(doc(A, 'cd_users/uA'), { allowance: { enabled: true, mode: 'fixed', amount: 25000, refundDefault: false } }));
+await ok('learn rule', updateDoc(doc(A, 'cd_users/uA'), { 'rules.פלאפל': 'eat' }));
+await ok('read own', getDoc(doc(A, 'cd_users/uA')));
+await no('other reads', getDoc(doc(B, 'cd_users/uA')));
+await no('anon reads', getDoc(doc(anon, 'cd_users/uA')));
+await no('list all users', getDocs(collection(A, 'cd_users')));
+
+console.log('--- tx');
+await ok('add tx', setDoc(doc(A, 'cd_users/uA/tx/t1'), tx()));
+await ok('add income', setDoc(doc(A, 'cd_users/uA/tx/t2'), tx({ type: 'income', cat: 'load', refund: false, items: [] })));
+await ok('minimal tx', setDoc(doc(A, 'cd_users/uA/tx/t3'), { type: 'expense', amount: 1, date: '2026-01-01', cat: 'x' }));
+await no('float amount', setDoc(doc(A, 'cd_users/uA/tx/t4'), tx({ amount: 22.5 })));
+await no('zero amount', setDoc(doc(A, 'cd_users/uA/tx/t4'), tx({ amount: 0 })));
+await no('huge amount', setDoc(doc(A, 'cd_users/uA/tx/t4'), tx({ amount: 10000001 })));
+await no('bad type', setDoc(doc(A, 'cd_users/uA/tx/t4'), tx({ type: 'gift' })));
+await no('bad date', setDoc(doc(A, 'cd_users/uA/tx/t4'), tx({ date: '24/11/2026' })));
+await no('long desc', setDoc(doc(A, 'cd_users/uA/tx/t4'), tx({ desc: 'x'.repeat(121) })));
+await no('extra field', setDoc(doc(A, 'cd_users/uA/tx/t4'), tx({ owner: 'uB' })));
+await no('missing cat', setDoc(doc(A, 'cd_users/uA/tx/t4'), { type: 'expense', amount: 5, date: '2026-01-01' }));
+await no('write into other user', setDoc(doc(B, 'cd_users/uA/tx/t5'), tx()));
+await no('other reads tx', getDoc(doc(B, 'cd_users/uA/tx/t1')));
+await no('other lists tx', getDocs(collection(B, 'cd_users/uA/tx')));
+await ok('list own tx', getDocs(collection(A, 'cd_users/uA/tx')));
+await ok('toggle refund', updateDoc(doc(A, 'cd_users/uA/tx/t1'), { refund: false, u: 2 }));
+await no('other deletes', deleteDoc(doc(B, 'cd_users/uA/tx/t1')));
+await ok('batch import 3', (() => { const b = writeBatch(A); for (let i = 0; i < 3; i++) b.set(doc(A, `cd_users/uA/tx/i${i}`), tx({ key: 'cal|x|' + i, src: 'cal' })); return b.commit(); })());
+await ok('delete own', deleteDoc(doc(A, 'cd_users/uA/tx/t3')));
+
+console.log('--- months');
+await ok('receipt no', setDoc(doc(A, 'cd_users/uA/months/2026-11'), { no: 1 }, { merge: true }));
+await ok('mark paid', setDoc(doc(A, 'cd_users/uA/months/2026-11'), { paid: 2200, paidAt: 5, paidTx: ['t2'] }, { merge: true }));
+await no('bad month id', setDoc(doc(A, 'cd_users/uA/months/nov'), { no: 1 }));
+await no('negative paid', setDoc(doc(A, 'cd_users/uA/months/2026-10'), { paid: -1 }));
+await no('extra field', setDoc(doc(A, 'cd_users/uA/months/2026-10'), { paid: 1, x: 1 }));
+await no('other reads month', getDoc(doc(B, 'cd_users/uA/months/2026-11')));
+
+await env.cleanup();
+console.log(`\n${pass} passed, ${fail} failed`);
+if (fail) process.exit(1);

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#f6f4ef">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="כרטיס">
+  <title>כרטיס · דמי כיס והוצאות</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap" crossorigin="anonymous">
+  <link rel="stylesheet" href="style.css?v=1">
+  <script>
+    try {
+      const t = localStorage.getItem("cd-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.dataset.theme = t;
+      if (t === "dark") document.querySelector('meta[name="theme-color"]').content = "#14161c";
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <div id="boot" class="boot"><div class="spin"></div></div>
+
+  <section id="login" class="login hidden">
+    <div class="login-card">
+      <div class="login-art">
+        <div class="cc">
+          <div class="cc-chip"></div>
+          <div class="cc-num">•••• •••• •••• 2026</div>
+          <div class="cc-name">כרטיס</div>
+        </div>
+      </div>
+      <h1>כרטיס</h1>
+      <p>מעקב אחרי ההוצאות וההכנסות שלך, דמי כיס חודשיים, וקבלה מסודרת לאבא בסוף החודש.</p>
+      <button id="loginBtn" class="gbtn"></button>
+      <div id="loginErr" class="err"></div>
+    </div>
+  </section>
+
+  <div id="app" class="hidden">
+    <header class="hdr">
+      <div class="hdr-in">
+        <div class="hello"><div class="av" id="avatar"></div><div><div class="hi" id="hello">שלום</div><div class="hs" id="helloSub"></div></div></div>
+        <button class="icon-btn" id="themeBtn" title="מצב כהה / בהיר" aria-label="מצב כהה / בהיר">◐</button>
+      </div>
+    </header>
+    <main id="view" class="view"></main>
+    <button id="fab" class="fab" aria-label="הוספת תנועה">+</button>
+    <nav class="tabs" id="tabs">
+      <button data-tab="home" class="on"><span class="ti">⌂</span><span>בית</span></button>
+      <button data-tab="tx"><span class="ti">☰</span><span>תנועות</span></button>
+      <button data-tab="receipt"><span class="ti">🧾</span><span>קבלה</span></button>
+      <button data-tab="more"><span class="ti">⚙</span><span>הגדרות</span></button>
+    </nav>
+  </div>
+
+  <input type="file" id="fileIn" multiple hidden accept=".pdf,.csv,.tsv,.txt,.json,.xlsx,.xls,.ods,.zip,.mmbackup,.db,.sqlite,application/pdf,text/*,application/json,application/zip">
+  <script type="module" src="app.js?v=1"></script>
+</body>
+</html>
