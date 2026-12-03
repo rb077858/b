@@ -66,7 +66,7 @@ export function toggleTheme() {
 
 // ---------- הודעה קופצת ----------
 let toastTimer;
-export function toast(msg, ms = 2600, action) {
+export function toast(msg, ms = 2200, action) {
   document.querySelectorAll(".toast").forEach(t => t.remove());
   const el = document.createElement("div");
   el.className = "toast";
@@ -79,26 +79,86 @@ export function toast(msg, ms = 2600, action) {
 
 // ---------- חלונית תחתונה ----------
 // html = תוכן; onClick(act, el, root, close) מקבל כל לחיצה על [data-act]
+// בטלפון: כפתור "חזרה" סוגר את החלונית, ואפשר לגרור אותה למטה כדי לסגור
+let sheetSeq = 0, pendingBack = 0, queued = [], navCb = null;
+export const openSheets = [];
+// pushState אחרי history.back() שעוד לא הסתיים היה נמחק - לכן מחכים לו
+function pushHist(state) { if (pendingBack) queued.push(state); else history.pushState(state, ""); }
+export function pushNav(state) { pushHist({ ...state }); }
+export function onNavPop(cb) { navCb = cb; }
 export function sheet(html, onClick, { wide = false, cls = "" } = {}) {
+  const id = ++sheetSeq;
   const bg = document.createElement("div");
   bg.className = "sheet-bg";
-  bg.innerHTML = `<div class="sheet ${wide ? "wide" : ""} ${cls}" role="dialog" aria-modal="true"><div class="grip"></div>${html}</div>`;
-  const close = () => { bg.classList.add("out"); setTimeout(() => bg.remove(), 160); document.removeEventListener("keydown", onKey); };
-  const onKey = e => { if (e.key === "Escape" && document.querySelector(".sheet-bg:last-of-type") === bg) close(); };
+  bg.innerHTML = `<div class="sheet ${wide ? "wide" : ""} ${cls}" role="dialog" aria-modal="true"><div class="grip" aria-hidden="true"></div>${html}</div>`;
+  const sh = bg.querySelector(".sheet");
+  let closed = false;
+  const close = (fromPop) => {
+    if (closed) return; closed = true;
+    const i = openSheets.indexOf(api); if (i >= 0) openSheets.splice(i, 1);
+    bg.classList.add("out"); setTimeout(() => bg.remove(), 180);
+    document.removeEventListener("keydown", onKey);
+    if (fromPop !== true) {
+      const qi = queued.findIndex(q => q.cdSheet === id);
+      if (qi >= 0) queued.splice(qi, 1);
+      else if (history.state && history.state.cdSheet === id) { pendingBack++; history.back(); }
+    }
+    if (!openSheets.length) document.documentElement.classList.remove("sheet-open");
+  };
+  const api = { id, close, root: sh };
+  const onKey = e => { if (e.key === "Escape" && openSheets[openSheets.length - 1] === api) close(); };
   bg.addEventListener("click", async e => {
     if (e.target === bg) return close();
     const el = e.target.closest("[data-act]");
     if (!el || !bg.contains(el)) return;
     if (el.dataset.act === "close") return close();
-    if (onClick) await onClick(el.dataset.act, el, bg.querySelector(".sheet"), close);
+    if (onClick) await onClick(el.dataset.act, el, sh, close);
+  });
+  // גרירה למטה לסגירה (מהידית, או מכל מקום כשהחלונית גלולה למעלה)
+  let y0 = null, dy = 0, t0 = 0;
+  sh.addEventListener("touchstart", e => {
+    const onGrip = e.target.closest(".grip, h2, .sheet-head");
+    if (!onGrip && (sh.scrollTop > 0 || e.target.closest("input, textarea, select, .hscroll, .imp-list, .pick-list"))) { y0 = null; return; }
+    y0 = e.touches[0].clientY; dy = 0; t0 = Date.now();
+  }, { passive: true });
+  sh.addEventListener("touchmove", e => {
+    if (y0 === null) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy > 0) { sh.style.transition = "none"; sh.style.transform = `translateY(${dy}px)`; }
+  }, { passive: true });
+  sh.addEventListener("touchend", () => {
+    if (y0 === null) return;
+    sh.style.transition = ""; y0 = null;
+    if (dy > 110 || (dy > 40 && Date.now() - t0 < 220)) close();
+    else sh.style.transform = "";
   });
   document.addEventListener("keydown", onKey);
   document.body.appendChild(bg);
+  document.documentElement.classList.add("sheet-open");
+  openSheets.push(api);
+  pushHist({ ...(history.state || {}), cdSheet: id });
   bg._close = close;
   const f = bg.querySelector("[autofocus]");
   if (f) setTimeout(() => f.focus(), 80);
-  return { close, root: bg.querySelector(".sheet") };
+  return api;
 }
+// כפתור "חזרה" של הטלפון: סוגר את החלונית העליונה
+window.addEventListener("popstate", () => {
+  if (pendingBack) {
+    pendingBack--;
+    if (!pendingBack) { const q = queued; queued = []; q.forEach(st => history.pushState(st, "")); }
+    return;
+  }
+  const top = openSheets[openSheets.length - 1];
+  if (top) { if (!history.state || history.state.cdSheet !== top.id) top.close(true); return; }
+  if (navCb) navCb(history.state || {});
+});
+// גובה המסך שנשאר כשהמקלדת פתוחה (iOS לא מקטין את הדף)
+if (window.visualViewport) {
+  const upd = () => document.documentElement.style.setProperty("--vvh", visualViewport.height + "px");
+  visualViewport.addEventListener("resize", upd); upd();
+}
+export const buzz = (ms = 8) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 export function confirmSheet(title, text, okLabel = "אישור", danger = false) {
   return new Promise(res => {
     let done = false;
