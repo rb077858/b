@@ -25,6 +25,7 @@ When drawing, the organizer chooses a **draw style**: 🥇 *the first one out wi
 | `index.html` | Home page + creation wizard (4 steps with a live preview, or "Create now ⚡" sooner) + "My raffles" (saved in the browser) |
 | `r.html?i=<id>` | Participant page: form, ticket number + code, instant or live result |
 | `m.html?i=<id>#<key>` | Management: link + QR code + full-screen QR, live participant table, CSV export, disqualify, draw / redraw / replace a winner, edit, close/open, delete. **Manual participant add** (even when sign-up is closed / full), **editing participant details**, and a **ticket image (PNG)** for every participant: download / share / copy |
+| `admin/` | **Super admin** (Google login, rb077858@gmail.com only, enforced by `isAdmin()` in the rules): all raffles live with stats, search and filters; per raffle - entry to the full management page (via the key in `hg_keys`), management link, close/open registration, cancel results, CSV, delete everything; participants - tickets and disqualify. Uses a separate Firebase app (`hgadmin`) so the Google login doesn't replace the browser's anonymous user |
 
 ## Security (Firestore rules, `hg_*` collections)
 - Every device signs in **anonymously** (no sign-up). The management key is in the link after `#`, so it is never sent to the server in the URL.

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ניהול על - הגרלות</title>
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0b0714">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&family=Secular+One&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css?v=20261203b">
+  <link rel="stylesheet" href="admin.css?v=20261203b">
+</head>
+<body>
+  <div class="wrap ad-wrap">
+    <header class="top ad-top">
+      <a class="logo" href="../"><b>🛡️</b>ניהול על</a>
+      <div class="row hidden" id="me"><img id="me-img" alt=""><button class="btn sm ghost" id="logout">יציאה</button></div>
+    </header>
+    <div id="app"><div class="spinner"></div></div>
+  </div>
+
+  <div class="sheet hidden" id="sheet"><div class="sheet-in" id="sheet-in"></div></div>
+
+  <script>
+    // אם המודולים לא נטענו (קאש ישן / דפדפן בתוך אפליקציה) - מראים כפתור רענון ולא ספינר לנצח
+    setTimeout(function () {
+      if (window.__adReady) return;
+      var app = document.getElementById("app");
+      if (!app || !app.querySelector(".spinner")) return;
+      app.innerHTML = '<div class="card center" style="max-width:520px;margin:16px auto"><div style="font-size:54px">😵</div><h2>הדף לא נטען</h2>' +
+        '<p class="sub">לחצו על רענון. אם זה חוזר - פתחו בכרום או בספארי.</p><button class="btn primary" onclick="location.reload()">🔄 רענון</button></div>';
+    }, 12000);
+  </script>
+  <script type="module" src="admin.js?v=20261203b"></script>
+</body>
+</html>
