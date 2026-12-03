@@ -295,6 +295,27 @@ td.l { text-align: right; }
 .fill { position: absolute; top: 0; bottom: 0; background: #8c7656; color: #fff; font-size: 11px; line-height: 16px; text-align: center; white-space: nowrap; overflow: hidden; border-radius: 2px; }
 .fill.ok { background: #3f7a3a; }
 
+/* ===== מצב שחור-לבן (תצוגה והדפסה) ===== */
+body.bw {
+  --accent: #000; --accent-2: #000; --gold: #555; --ink: #000; --ink-2: #333;
+  --line: #999; --card: #fff; --paper-2: #f2f2f2; --chip: #e6e6e6;
+  --good: #ececec; --bad: #c8c8c8; --hl: #dcdcdc;
+}
+body.bw .doc { background: #fff; }
+body.bw .doc th { background: #d9d9d9; }
+body.bw .doc th, body.bw .doc td { border-color: #888; }
+body.bw .doc .box { background: #fff; border-color: #888; border-inline-start-color: #000; }
+body.bw .doc .box.finale { background: #f4f4f4; }
+body.bw .doc .flow .s, body.bw .doc .tl { border-color: #555; }
+body.bw .doc .tl > div { border-color: #999; }
+body.bw .doc .track { background: #f2f2f2; border-color: #888; }
+body.bw .doc .fill { background: #777; }
+body.bw .doc .fill.ok { background: #000; }
+body.bw .doc .dh-word { background: #fff; }
+body.bw .doc .perek-banner { background: repeating-linear-gradient(135deg, rgba(0,0,0,.06) 0 6px, transparent 6px 12px); }
+body.bw .doc .n { font-weight: 700; }
+body.bw .doc .r { color: #000; background: #e6e6e6; }
+
 /* ===== מסכים קטנים ===== */
 @media (max-width: 900px) {
   .daf-frame { grid-template-columns: 1fr; grid-template-areas: "run" "gem" "rashi" "tos"; padding: 16px; }

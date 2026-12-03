@@ -215,6 +215,14 @@
   });
   $("btnPrint").addEventListener("click", () => window.print());
   $("chkCompact").addEventListener("change", (e) => document.body.classList.toggle("print-roomy", !e.target.checked));
+  // שחור-לבן: חל גם על התצוגה, כדי לראות מראש איך זה ייצא בהדפסה
+  function setBw(on) {
+    document.body.classList.toggle("bw", on);
+    $("chkBw").checked = on;
+    try { localStorage.setItem("sikum-bw", on ? "1" : "0"); } catch (_) {}
+  }
+  $("chkBw").addEventListener("change", (e) => setBw(e.target.checked));
+  try { if (localStorage.getItem("sikum-bw") === "1") setBw(true); } catch (_) {}
   $("btnLink").addEventListener("click", async (e) => {
     const btn = e.currentTarget;
     try {
