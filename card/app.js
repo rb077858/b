@@ -2,7 +2,7 @@
 //  כרטיס - האפליקציה: תנועות, קטגוריות, דמי כיס, ייבוא/ייצוא וקבלה
 //  Firestore: cd_users/{uid} (הגדרות), cd_users/{uid}/tx/{id} (תנועות), cd_users/{uid}/months/{YYYY-MM}
 // =====================================================================
-import { db, FS, $, esc, signIn, watchAuth, logout, authError, toast, sheet, confirmSheet, toggleTheme, download, GOOGLE_SVG } from "./common.js";
+import { db, FS, $, esc, signIn, watchAuth, logout, authError, toast, sheet, confirmSheet, toggleTheme, download, GOOGLE_SVG, buzz, pushNav, onNavPop } from "./common.js";
 import * as C from "./core.js";
 import { parseFile } from "./importers.js";
 import { receiptHTML, receiptNumber, receiptPNG, receiptPDF, shareFile } from "./receipt.js";
@@ -29,8 +29,11 @@ const fail = e => { console.error(e); toast(authError(e), 4000); };
 $("loginBtn").innerHTML = `${GOOGLE_SVG}<span>כניסה עם Google</span>`;
 $("loginBtn").onclick = () => signIn().catch(e => ($("loginErr").textContent = authError(e)));
 $("themeBtn").onclick = toggleTheme;
-$("fab").onclick = () => editTx(null);
-$("tabs").onclick = e => { const b = e.target.closest("[data-tab]"); if (b) go(b.dataset.tab); };
+$("tabs").onclick = e => {
+  if (e.target.closest("#fab")) { buzz(); return editTx(null); }
+  const b = e.target.closest("[data-tab]"); if (b) go(b.dataset.tab);
+};
+onNavPop(st => go(st.tab || "home", true));
 
 watchAuth(async user => {
   S.unsub.forEach(u => u()); S.unsub = [];
@@ -60,7 +63,45 @@ watchAuth(async user => {
   }, fail));
 }, e => ($("loginErr").textContent = authError(e)));
 
-function go(tab) {
+// החלקה ימינה/שמאלה מחליפה חודש (בית, תנועות, קבלה)
+(() => {
+  let x0 = null, y0 = 0, t0 = 0;
+  const v = $("view");
+  v.addEventListener("touchstart", e => {
+    if (S.tab === "more" || e.touches.length > 1 || e.target.closest(".hscroll, .chips, input, textarea, select, .rc-preview")) { x0 = null; return; }
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
+  }, { passive: true });
+  v.addEventListener("touchend", e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - t0 > 600) return;
+    // בעברית החודש הבא "נכנס" משמאל: החלקה ימינה = הבא
+    const next = C.addMonths(S.ym, dx > 0 ? 1 : -1);
+    if (next > C.monthOf(C.todayStr())) return;
+    S.ym = next; buzz(5); render();
+    v.classList.remove("slide-l", "slide-r"); void v.offsetWidth; v.classList.add(dx > 0 ? "slide-r" : "slide-l");
+  }, { passive: true });
+  v.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches(".tx[data-act=edit]")) e.target.click(); });
+})();
+
+// התקנה כאפליקציה
+let installEvt = null;
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; if (S.tab === "more") render(); });
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+async function installApp() {
+  if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice; if (r.outcome === "accepted") { installEvt = null; toast("הותקן 🎉"); render(); } return; }
+  sheet(`<h2>התקנה במסך הבית</h2>
+    ${isIOS() ? `<ol class="steps"><li>לוחצים על כפתור השיתוף <b>⎙</b> בתחתית Safari</li><li>בוחרים <b>"הוספה למסך הבית"</b></li><li>לוחצים <b>"הוסף"</b></li></ol>`
+      : `<ol class="steps"><li>פותחים את התפריט של הדפדפן <b>⋮</b></li><li>בוחרים <b>"התקנת האפליקציה"</b> או <b>"הוספה למסך הבית"</b></li></ol>`}
+    <p class="sub">האפליקציה תיפתח במסך מלא כמו כל אפליקציה אחרת.</p>
+    <div class="btns"><button class="btn pri grow" data-act="close">הבנתי</button></div>`);
+}
+
+function go(tab, fromPop) {
+  if (!fromPop && tab !== S.tab) pushNav({ tab });
   S.tab = tab;
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   render(); window.scrollTo({ top: 0 });
@@ -75,7 +116,6 @@ function render() {
   $("hello").textContent = `שלום${S.settings.name ? ", " + S.settings.name : ""}`;
   $("helloSub").textContent = C.monthName(C.monthOf(C.todayStr()));
   $("avatar").innerHTML = u.photoURL ? `<img src="${esc(u.photoURL)}" alt="" referrerpolicy="no-referrer">` : esc((S.settings.name || u.email || "?")[0]);
-  $("fab").classList.toggle("hidden", S.tab === "receipt" || S.tab === "more");
   const v = $("view");
   if (S.tab === "home") v.innerHTML = homeHTML();
   else if (S.tab === "tx") v.innerHTML = txHTML();
@@ -85,20 +125,20 @@ function render() {
 }
 
 const monthNav = () => `<div class="mnav">
-  <button class="icon-btn" data-act="m+" aria-label="חודש הבא">›</button>
-  <div class="mn">${C.monthName(S.ym)}</div>
-  <button class="icon-btn" data-act="m-" aria-label="חודש קודם">‹</button></div>`;
+  <button class="icon-btn" data-act="m-" aria-label="חודש קודם">›</button>
+  <button class="mn" data-act="mNow">${C.monthName(S.ym)}${S.ym !== C.monthOf(C.todayStr()) ? `<small>חזרה לחודש הנוכחי</small>` : ""}</button>
+  <button class="icon-btn" data-act="m+" aria-label="חודש הבא" ${S.ym >= C.monthOf(C.todayStr()) ? "disabled" : ""}>‹</button></div>`;
 
 function txRow(t) {
   const c = cat(t.cat);
   const items = (t.items || []).filter(i => i.name);
-  return `<button class="tx" data-act="edit" data-id="${t.id}">
+  return `<div class="tx" role="button" tabindex="0" data-act="edit" data-id="${t.id}">
     <span class="tx-ic" style="--c:${c.color}">${c.icon}</span>
     <span class="tx-main"><span class="tx-d">${esc(t.desc || c.name)}</span>
       <span class="tx-s">${esc(c.name)}${items.length ? ` · ${items.length} מוצרים` : ""}${t.note ? " · 📝" : ""}</span></span>
     <span class="tx-r"><span class="tx-a ${t.type}">${t.type === INCOME ? "+" : "-"}${money(t.amount)}</span>
-      ${t.type === EXPENSE && refundMode() ? `<span class="rf ${t.refund ? "on" : ""}">${t.refund ? "להחזר" : "עליי"}</span>` : ""}</span>
-  </button>`;
+      ${t.type === EXPENSE && refundMode() ? `<button class="rf ${t.refund ? "on" : ""}" data-act="rf" data-id="${t.id}" aria-label="מגיע החזר">${t.refund ? "✓ להחזר" : "עליי"}</button>` : ""}</span>
+  </div>`;
 }
 function groupByDay(list) {
   const out = []; let last = null;
@@ -187,7 +227,7 @@ function receiptTabHTML() {
   const html = receiptHTML({ settings: S.settings, txs: S.txs, ym: S.ym, paid, includeInfo: S.rcInfo, number: m.no ? receiptNumber(S.ym, m.no) : receiptNumber(S.ym, (S.settings.receiptNo || 0) + 1) });
   return `
   ${monthNav()}
-  <div class="rc-actions">
+  <div class="rc-actions sticky-act">
     <button class="btn pri grow" data-act="rcShare">📤 שיתוף לאבא</button>
     <button class="btn" data-act="rcPdf">PDF</button>
     <button class="btn" data-act="rcPng">תמונה</button>
@@ -206,6 +246,7 @@ function receiptTabHTML() {
 function moreHTML() {
   const s = S.settings;
   return `
+  ${isStandalone() ? "" : `<button class="card install-card" data-act="install"><span class="ii">📲</span><span class="grow"><b>התקנה במסך הבית</b><small>פתיחה בלחיצה אחת, במסך מלא</small></span><span class="go">←</span></button>`}
   <div class="card">
     <h3>פרטים</h3>
     <label class="fld"><span>השם שלי (מופיע בקבלה)</span><input id="setName" value="${esc(s.name)}" maxlength="40"></label>
@@ -246,6 +287,13 @@ function bindView() {
     const a = el.dataset.act;
     if (a === "m+") { S.ym = C.addMonths(S.ym, 1); render(); }
     else if (a === "m-") { S.ym = C.addMonths(S.ym, -1); render(); }
+    else if (a === "mNow") { S.ym = C.monthOf(C.todayStr()); render(); }
+    else if (a === "rf") {
+      const t = S.txs.find(x => x.id === el.dataset.id); if (!t) return;
+      buzz(); el.classList.toggle("on"); el.textContent = t.refund ? "עליי" : "✓ להחזר";
+      updateDoc(doc(txCol(), t.id), { refund: !t.refund, u: Date.now() }).catch(fail);
+    }
+    else if (a === "install") installApp();
     else if (a === "edit") editTx(S.txs.find(t => t.id === el.dataset.id));
     else if (a === "toTx") { S.filter = "all"; go("tx"); }
     else if (a === "toReceipt") go("receipt");
@@ -285,24 +333,31 @@ function editTx(t) {
   };
   let catTouched = !isNew;
   const descs = [...new Set(C.sortTx(S.txs).map(x => x.desc).filter(Boolean))].slice(0, 200);
+  const yest = (() => { const x = new Date(); x.setDate(x.getDate() - 1); return C.ymd(x); })();
   const s = sheet(`
-    <div class="seg" id="tType"><button data-act="type" data-v="expense" class="${d.type === EXPENSE ? "on" : ""}">הוצאה</button><button data-act="type" data-v="income" class="${d.type === INCOME ? "on" : ""}">הכנסה</button></div>
-    <div class="amt"><span>₪</span><input id="tAmt" inputmode="decimal" placeholder="0" value="${d.amount ? (d.amount / 100) : ""}" ${isNew ? "autofocus" : ""}></div>
-    <label class="fld"><span>תיאור</span><input id="tDesc" list="descList" value="${esc(d.desc)}" maxlength="120" placeholder="למשל: פלאפל עם החבר'ה"></label>
+    <div class="sheet-head">
+      <button class="icon-btn sm x" data-act="close" aria-label="סגירה">✕</button>
+      <div class="seg" id="tType"><button data-act="type" data-v="expense" class="${d.type === EXPENSE ? "on" : ""}">הוצאה</button><button data-act="type" data-v="income" class="${d.type === INCOME ? "on" : ""}">הכנסה</button></div>
+    </div>
+    <div class="amt"><span>₪</span><input id="tAmt" inputmode="decimal" enterkeyhint="next" placeholder="0" value="${d.amount ? (d.amount / 100) : ""}" ${isNew ? "autofocus" : ""} autocomplete="off"></div>
+    ${isNew ? `<div class="hscroll quick" id="tQuick"></div>` : ""}
+    <div class="fld"><input id="tDesc" list="descList" value="${esc(d.desc)}" maxlength="120" placeholder="על מה? (למשל: פלאפל עם החבר'ה)" enterkeyhint="done" autocomplete="off"></div>
     <datalist id="descList">${descs.map(x => `<option value="${esc(x)}">`).join("")}</datalist>
-    <div class="fld"><span>קטגוריה</span><div class="cat-pick" id="tCats"></div></div>
-    <div class="row2">
-      <label class="fld"><span>תאריך</span><input id="tDate" type="date" value="${d.date}"></label>
+    <div class="hscroll cat-row-pick" id="tCats"></div>
+    <div class="date-chips" id="tDates">
+      <button data-act="dt" data-v="${C.todayStr()}">היום</button>
+      <button data-act="dt" data-v="${yest}">אתמול</button>
+      <label class="dt-other"><span id="tDateLbl">📅 תאריך</span><input id="tDate" type="date" value="${d.date}"></label>
     </div>
     <label class="switch-row ${d.type === EXPENSE && refundMode() ? "" : "hidden"}" id="tRefundRow"><span>מגיע לי החזר על זה</span><input type="checkbox" id="tRefund" ${d.refund ? "checked" : ""}><i></i></label>
-    <details class="items" id="tItemsBox" ${d.items.length ? "open" : ""}><summary>פירוט מוצרים <span class="muted" id="tItemsSum"></span></summary>
+    <details class="items" id="tItemsBox" ${d.items.length ? "open" : ""}><summary>🧾 פירוט מוצרים <span class="muted" id="tItemsSum"></span></summary>
       <div id="tItems"></div>
       <div class="btns"><button class="btn sm" data-act="addItem">+ מוצר</button><button class="btn sm ghost hidden" id="useSum" data-act="useSum">להשתמש בסכום הפירוט</button></div>
     </details>
-    <label class="fld"><span>הערה (לא חובה)</span><textarea id="tNote" rows="2" maxlength="500">${esc(d.note || "")}</textarea></label>
-    <div class="btns">
-      <button class="btn pri grow" data-act="save">${isNew ? "הוספה" : "שמירה"}</button>
-      ${isNew ? "" : `<button class="btn danger" data-act="del">מחיקה</button>`}
+    <details class="items" ${d.note ? "open" : ""}><summary>📝 הערה</summary><textarea id="tNote" rows="2" maxlength="500" placeholder="לא חובה">${esc(d.note || "")}</textarea></details>
+    <div class="btns sticky">
+      <button class="btn pri grow big" data-act="save">${isNew ? "הוספה" : "שמירה"}</button>
+      ${isNew ? "" : `<button class="btn danger" data-act="del" aria-label="מחיקה">🗑</button>`}
     </div>`, async (act, el, root, close) => {
     if (act === "type") {
       d.type = el.dataset.v;
@@ -310,7 +365,17 @@ function editTx(t) {
       if (!cats(d.type).some(c => c.id === d.cat)) { d.cat = ""; catTouched = false; autoCat(); }
       drawCats();
       root.querySelector("#tRefundRow").classList.toggle("hidden", !(d.type === EXPENSE && refundMode()));
-    } else if (act === "cat") { d.cat = el.dataset.id; catTouched = true; drawCats(); }
+      drawQuick();
+    } else if (act === "cat") { d.cat = el.dataset.id; catTouched = true; buzz(5); drawCats(); }
+    else if (act === "dt") { root.querySelector("#tDate").value = el.dataset.v; drawDates(); }
+    else if (act === "quick") {
+      const q = quick[Number(el.dataset.i)]; if (!q) return;
+      buzz();
+      root.querySelector("#tDesc").value = q.desc; d.cat = q.cat; catTouched = true;
+      if (!C.toAgorot(root.querySelector("#tAmt").value)) { root.querySelector("#tAmt").value = q.amount / 100; amtW(); }
+      if (q.type === EXPENSE && refundMode()) root.querySelector("#tRefund").checked = q.refund;
+      drawCats();
+    }
     else if (act === "addItem") { readItems(); d.items.push({ name: "", qty: 1, price: 0 }); drawItems(true); }
     else if (act === "delItem") { readItems(); d.items.splice(Number(el.dataset.i), 1); drawItems(); }
     else if (act === "useSum") { readItems(); const sum = itemsSum(); if (sum) root.querySelector("#tAmt").value = sum / 100; }
@@ -330,7 +395,7 @@ function editTx(t) {
       };
       const ref = isNew ? doc(txCol()) : doc(txCol(), t.id);
       if (isNew) { data.t = Date.now(); data.src = "manual"; }
-      close();
+      close(); buzz(12);
       try {
         if (isNew) await setDoc(ref, data); else await updateDoc(ref, data);
         // לומדים: התיאור הזה שייך לקטגוריה הזו
@@ -359,7 +424,33 @@ function editTx(t) {
     drawCats();
   }
   function drawCats() {
-    root.querySelector("#tCats").innerHTML = cats(d.type).map(c => `<button data-act="cat" data-id="${esc(c.id)}" class="${d.cat === c.id ? "on" : ""}" style="--c:${c.color}"><span>${c.icon}</span>${esc(c.name)}</button>`).join("");
+    const box = root.querySelector("#tCats");
+    box.innerHTML = cats(d.type).map(c => `<button data-act="cat" data-id="${esc(c.id)}" class="${d.cat === c.id ? "on" : ""}" style="--c:${c.color}"><span>${c.icon}</span>${esc(c.name)}</button>`).join("");
+    const on = box.querySelector(".on");
+    if (on) on.scrollIntoView({ block: "nearest", inline: "center" });
+  }
+  function drawDates() {
+    const v = root.querySelector("#tDate").value;
+    let other = true;
+    root.querySelectorAll("#tDates [data-act=dt]").forEach(b => { const m = b.dataset.v === v; b.classList.toggle("on", m); if (m) other = false; });
+    root.querySelector(".dt-other").classList.toggle("on", other);
+    root.querySelector("#tDateLbl").textContent = other && v ? "📅 " + C.fmtDateShort(v) : "📅 תאריך";
+  }
+  // קיצורים: מה שהכי הרבה חוזר ב-90 הימים האחרונים
+  const quick = [];
+  function drawQuick() {
+    const box = root.querySelector("#tQuick"); if (!box) return;
+    const since = (() => { const x = new Date(); x.setDate(x.getDate() - 90); return C.ymd(x); })();
+    const m = new Map();
+    for (const t of C.sortTx(S.txs)) {
+      if (t.type !== d.type || !t.desc || t.date < since || t.src === "adjust") continue;
+      const k = C.normDesc(t.desc);
+      const e = m.get(k) || { n: 0, desc: t.desc, cat: t.cat, amount: t.amount, refund: !!t.refund, type: t.type };
+      e.n++; m.set(k, e);
+    }
+    quick.length = 0; quick.push(...[...m.values()].sort((a, b) => b.n - a.n).slice(0, 10));
+    box.innerHTML = quick.map((q, i) => `<button data-act="quick" data-i="${i}"><span>${cat(q.cat).icon}</span>${esc(q.desc.length > 18 ? q.desc.slice(0, 17) + "…" : q.desc)} <b>${money(q.amount)}</b></button>`).join("");
+    box.classList.toggle("hidden", !quick.length);
   }
   const itemsSum = () => d.items.reduce((s, i) => s + (i.price || 0) * (i.qty || 1), 0);
   function readItems() {
@@ -386,10 +477,14 @@ function editTx(t) {
     root.querySelector("#useSum").classList.toggle("hidden", !sum || sum === C.toAgorot(root.querySelector("#tAmt").value));
   }
   root.querySelector("#tItems").addEventListener("input", sumLabel);
-  root.querySelector("#tAmt").addEventListener("input", sumLabel);
+  const amtW = () => { const a = root.querySelector("#tAmt"); a.style.width = Math.max(1.6, (a.value || a.placeholder).length * 0.62 + 0.6) + "em"; };
+  root.querySelector("#tAmt").addEventListener("input", () => { sumLabel(); amtW(); });
+  amtW();
   root.querySelector("#tDesc").addEventListener("input", autoCat);
-  root.querySelector("#tAmt").addEventListener("keydown", e => { if (e.key === "Enter") root.querySelector("#tDesc").focus(); });
-  drawCats(); drawItems();
+  root.querySelector("#tAmt").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); root.querySelector("#tDesc").focus(); } });
+  root.querySelector("#tDesc").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
+  root.querySelector("#tDate").addEventListener("change", drawDates);
+  drawCats(); drawItems(); drawDates(); drawQuick();
 }
 
 // ---------------------------------------------------------------------
