@@ -1,7 +1,7 @@
 // =====================================================================
 //  כרטיס - הקבלה החודשית לאבא: תצוגה, הורדה כתמונה / PDF ושיתוף
 // =====================================================================
-import { EXPENSE, INCOME, money2, monthName, fmtDate, catById, byCategory, todayStr, receiptFor, totals, balance } from "./core.js?v=4";
+import { EXPENSE, INCOME, money2, monthName, fmtDate, catById, byCategory, todayStr, receiptFor, totals, balance } from "./core.js?v=5";
 
 const CDN = "https://cdn.jsdelivr.net/npm";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -43,6 +43,7 @@ export function receiptHTML({ settings, txs, ym, paid = 0, includeInfo = false, 
       <tfoot><tr><td colspan="2">סה"כ לידיעה</td><td>${money2(infoTotal)}</td></tr></tfoot></table>
     </section>` : "";
   const bal = balance(txs);
+  const bonus = txs.filter(t => t.type === INCOME && t.src === "bonus" && t.date.slice(0, 7) === ym).reduce((s, t) => s + t.amount, 0);
   return `<div class="rc" dir="rtl">
     <div class="rc-top">
       <div class="brand"><div class="logo">₪</div><div><div class="bn">כרטיס</div><div class="bs">דמי כיס והוצאות</div></div></div>
@@ -68,6 +69,7 @@ export function receiptHTML({ settings, txs, ym, paid = 0, includeInfo = false, 
       <div><span>הוצאות בחודש</span><b>${money2(r.totals.exp)}</b></div>
       <div><span>יתרה בכרטיס כעת</span><b class="${bal < 0 ? "neg" : ""}">${money2(bal)}</b></div>
     </div>
+    ${bonus ? `<div class="rc-bonus">⭐ ותודה מיוחדת על הבונוס של ${money2(bonus)} החודש!</div>` : ""}
     ${info}
     <div class="rc-foot">
       <div class="sig"><div class="line"></div><span>חתימת ${esc(parent)}</span></div>

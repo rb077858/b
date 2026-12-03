@@ -2,10 +2,10 @@
 //  כרטיס - האפליקציה: תנועות, קטגוריות, דמי כיס, ייבוא/ייצוא וקבלה
 //  Firestore: cd_users/{uid} (הגדרות), cd_users/{uid}/tx/{id} (תנועות), cd_users/{uid}/months/{YYYY-MM}
 // =====================================================================
-import { db, FS, $, esc, signIn, watchAuth, logout, authError, toast, sheet, confirmSheet, toggleTheme, download, GOOGLE_SVG, buzz, pushNav, onNavPop } from "./common.js?v=4";
-import * as C from "./core.js?v=4";
-import { parseFile } from "./importers.js?v=4";
-import { receiptHTML, receiptNumber, receiptPNG, receiptPDF, shareFile } from "./receipt.js?v=4";
+import { db, FS, $, esc, signIn, watchAuth, logout, authError, toast, sheet, confirmSheet, toggleTheme, download, GOOGLE_SVG, buzz, pushNav, onNavPop } from "./common.js?v=5";
+import * as C from "./core.js?v=5";
+import { parseFile } from "./importers.js?v=5";
+import { receiptHTML, receiptNumber, receiptPNG, receiptPDF, shareFile } from "./receipt.js?v=5";
 
 const { doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, writeBatch, getDoc, getDocs, FieldPath, deleteField } = FS;
 const { EXPENSE, INCOME, money, money2 } = C;
@@ -242,6 +242,7 @@ function receiptTabHTML() {
   const m = S.months[S.ym] || {};
   const r = C.receiptFor(S.txs, S.settings, S.ym);
   const paid = m.paid || 0;
+  const bonuses = C.monthTx(S.txs, S.ym).filter(t => t.type === INCOME && t.src === "bonus");
   const due = Math.max(0, r.due - paid);
   const html = receiptHTML({ settings: S.settings, txs: S.txs, ym: S.ym, paid, includeInfo: S.rcInfo, number: m.no ? receiptNumber(S.ym, m.no) : receiptNumber(S.ym, (S.settings.receiptNo || 0) + 1) });
   return `
@@ -253,13 +254,19 @@ function receiptTabHTML() {
   </div>
   <label class="switch-row"><span>להוסיף פירוט ${al().mode === "fixed" ? "של ההוצאות שלי" : "של הוצאות שלא להחזר"} (לידיעה)</span><input type="checkbox" id="rcInfo" ${S.rcInfo ? "checked" : ""}><i></i></label>
   ${refundMode() ? `<button class="btn ghost block" data-act="pickRefunds">סימון הוצאות להחזר (${r.count}/${C.monthTx(S.txs, S.ym).filter(t => t.type === EXPENSE).length})</button>` : ""}
-  <div class="rc-preview"><div class="rc-scale">${html}</div></div>
   <div class="card paid-card">
-    ${due > 0 ? `<div><b>${esc(S.settings.parent || "אבא")} טען לך?</b><div class="muted">נוסיף הכנסה של ${money(due)} ונסמן שהחודש שולם</div></div>
-      <button class="btn ok" data-act="markPaid">סימון ששולם</button>`
-      : paid ? `<div><b>שולם ✓</b><div class="muted">הועברו ${money(paid)} עבור ${C.monthName(S.ym)}</div></div><button class="btn" data-act="unpay">ביטול סימון</button>`
-        : `<div class="muted">אין סכום לטעינה בחודש הזה</div>`}
-  </div>`;
+    <div class="pc-row">
+    ${due > 0 ? `<div class="grow"><b>${esc(S.settings.parent || "אבא")} טען לך?</b><div class="muted">נוסיף הכנסה של ${money(due)} ונסמן שהחודש שולם</div></div>
+      <button class="btn ok" data-act="markPaid">✓ שולם</button>`
+      : paid ? `<div class="grow"><b>שולם ✓</b><div class="muted">הועברו ${money(paid)} עבור ${C.monthName(S.ym)}</div></div><button class="btn" data-act="unpay">ביטול</button>`
+        : `<div class="grow muted">אין סכום לטעינה בחודש הזה</div>`}
+    </div>
+    <div class="pc-row bonus-row">
+      <div class="grow"><b>⭐ בונוס</b><div class="muted">${bonuses.length ? `החודש: ${bonuses.map(b => money(b.amount)).join(" + ")}` : `${esc(S.settings.parent || "אבא")} הוסיף משהו מעבר?`}</div></div>
+      <button class="btn bonus" data-act="bonus">+ שילם בונוס</button>
+    </div>
+  </div>
+  <div class="rc-preview"><div class="rc-scale">${html}</div></div>`;
 }
 
 function moreHTML() {
@@ -328,6 +335,7 @@ function bindView() {
     else if (a === "rcShare" || a === "rcPdf" || a === "rcPng") exportReceipt(a, el);
     else if (a === "markPaid") markPaid();
     else if (a === "unpay") unpay();
+    else if (a === "bonus") bonusSheet();
     else if (a === "pickRefunds") pickRefunds();
   };
   const q = $("q");
@@ -614,6 +622,38 @@ async function markPaid() {
   b.set(ref, { type: INCOME, amount: due, date: C.todayStr(), cat: catId, desc: `${al().mode === "expenses" ? "החזר הוצאות" : "דמי כיס"} ${C.monthName(S.ym)}`, note: "", refund: false, items: [], t: Date.now(), u: Date.now(), src: "paid" });
   b.set(monthRef(S.ym), { paid: (m.paid || 0) + due, paidAt: Date.now(), paidTx: [...(m.paidTx || []), ref.id].slice(-20) }, { merge: true });
   b.commit().then(() => toast("מעולה! סומן ששולם 🎉")).catch(fail);
+}
+// בונוס מאבא: הכנסה נוספת (לא חלק מדמי הכיס / ההחזר)
+function bonusSheet() {
+  const parent = S.settings.parent || "אבא";
+  const inMonth = S.ym === C.monthOf(C.todayStr());
+  sheet(`<div class="sheet-head"><button class="icon-btn sm x" data-act="close" aria-label="סגירה">✕</button><h2 class="grow">⭐ ${esc(parent)} שילם בונוס</h2></div>
+    <p class="sub">כמה ${esc(parent)} טען לכרטיס?</p>
+    <div class="amt"><span>₪</span><input id="bAmt" inputmode="decimal" placeholder="0" autofocus autocomplete="off" enterkeyhint="done"></div>
+    <div class="hscroll quick" id="bQuick">${[20, 50, 100, 200].map(v => `<button data-act="q" data-v="${v}">₪${v}</button>`).join("")}</div>
+    <label class="fld"><span>על מה? (לא חובה)</span><input id="bWhy" maxlength="80" placeholder="תעודה, יום הולדת, עזרה בבית…"></label>
+    ${inMonth ? "" : `<p class="muted">התאריך יהיה 1 ב${C.monthName(S.ym)}. כדי לרשום להיום, חזרו לחודש הנוכחי.</p>`}
+    <div class="btns sticky"><button class="btn pri grow big" data-act="save">הוספת הבונוס</button></div>`,
+    async (act, el, root, close) => {
+      if (act === "q") { root.querySelector("#bAmt").value = el.dataset.v; buzz(5); }
+      if (act !== "save") return;
+      const amount = C.toAgorot(root.querySelector("#bAmt").value);
+      if (!amount || isNaN(amount) || amount <= 0 || amount > 10000000) return toast("צריך סכום");
+      const why = root.querySelector("#bWhy").value.trim();
+      close(); buzz(12);
+      try {
+        // קטגוריית "בונוס" נוספת אוטומטית אם עוד אין כזו
+        if (!cats(INCOME).some(c => c.id === "bonus")) {
+          const def = C.DEFAULT_CATS.find(c => c.id === "bonus");
+          await updateDoc(userRef(), { cats: [...cats(), def] });
+        }
+        await setDoc(doc(txCol()), {
+          type: INCOME, amount, date: inMonth ? C.todayStr() : S.ym + "-01", cat: "bonus",
+          desc: `בונוס מ${parent}${why ? ": " + why : ""}`.slice(0, 120), note: "", refund: false, items: [], t: Date.now(), u: Date.now(), src: "bonus"
+        });
+        toast(`איזה כיף! נוסף בונוס של ${money(amount)} ⭐`);
+      } catch (e) { fail(e); }
+    });
 }
 async function unpay() {
   const m = S.months[S.ym] || {};

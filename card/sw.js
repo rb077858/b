@@ -1,7 +1,7 @@
 // כרטיס - Service Worker: מאפשר התקנה כאפליקציה ופתיחה גם בלי רשת.
 // קודם רשת (כדי שתמיד תקבלו את הגרסה האחרונה), ואם אין - מהמטמון.
-const CACHE = "card-v4";
-const SHELL = ["./", "./index.html", "./style.css?v=4", "./app.js?v=4", "./common.js?v=4", "./core.js?v=4", "./importers.js?v=4", "./receipt.js?v=4", "./icon.svg", "./icon-192.png", "./manifest.webmanifest", "../firebase/config.js"];
+const CACHE = "card-v5";
+const SHELL = ["./", "./index.html", "./style.css?v=5", "./app.js?v=5", "./common.js?v=5", "./core.js?v=5", "./importers.js?v=5", "./receipt.js?v=5", "./icon.svg", "./icon-192.png", "./manifest.webmanifest", "../firebase/config.js"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {

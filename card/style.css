@@ -226,7 +226,13 @@ details.items summary { font-weight: 600; cursor: pointer; font-size: 14px; }
 
 /* ---------- קבלה (תצוגה באפליקציה) ---------- */
 .rc-actions { display: flex; gap: 8px; margin: 10px 0; }
-.paid-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.paid-card { display: flex; flex-direction: column; gap: 0; padding: 6px 16px; }
+.pc-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.bonus-row { border-top: 1px solid var(--line); }
+.btn.bonus { background: #fdf3d7; color: #8a6400; border-color: #f0d98a; }
+[data-theme="dark"] .btn.bonus { background: #3a3218; color: #f3cf6a; border-color: #5a4a1c; }
+.rc-bonus { margin-top: 14px; background: #fdf6e0; border: 1px solid #f0dc96; color: #7a5a00; border-radius: 12px; padding: 10px 14px; font-weight: 600; text-align: center; }
+.sheet-head h2 { margin: 0; font-size: 19px; }
 .rc-preview { margin: 12px -4px; border-radius: 14px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.12); background: #fff; }
 .rc-scale { zoom: var(--z, 1); }
 @supports not (zoom: 1) { .rc-scale { transform-origin: top right; } }
@@ -308,7 +314,7 @@ button, .tx, label { touch-action: manipulation; }
 input, select, textarea { font-size: 16px !important; } /* בלי זום אוטומטי באייפון */
 html.sheet-open, html.sheet-open body { overflow: hidden; }
 .tabs { position: fixed; bottom: 0; inset-inline: 0; z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr); align-items: end; max-width: 640px; margin: 0 auto;
-  padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--card) 94%, transparent); backdrop-filter: blur(14px); border-top: 1px solid var(--line); }
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); }
 @media (min-width: 641px) { .tabs { border: 1px solid var(--line); border-bottom: 0; border-radius: 20px 20px 0 0; } }
 .tabs button { border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 5px; border-radius: 14px; color: var(--muted); font-size: 11.5px; font-weight: 500; min-height: 52px; }
 .tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
