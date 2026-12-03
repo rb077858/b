@@ -22,6 +22,7 @@ export const DEFAULT_CATS = [
   { id: "allowance", name: "דמי כיס", icon: "💰", type: INCOME, color: "#2f8a5c" },
   { id: "refund", name: "החזר מההורים", icon: "↩️", type: INCOME, color: "#2f6fb0" },
   { id: "load", name: "טעינת כרטיס", icon: "💳", type: INCOME, color: "#7b4fc9" },
+  { id: "bonus", name: "בונוס", icon: "⭐", type: INCOME, color: "#d4a017" },
   { id: "work", name: "עבודה", icon: "💼", type: INCOME, color: "#c9932b" },
   { id: "gift_in", name: "מתנה", icon: "🎁", type: INCOME, color: "#c2552f" },
   { id: "other_in", name: "אחר", icon: "➕", type: INCOME, color: "#7a7468" }
@@ -171,6 +172,7 @@ export function autoCategory(desc, { branch = "", type = EXPENSE, rules = {}, ca
   if (learned && have(learned)) return learned;
   if (type === INCOME) {
     if (/טעינ|נטען|load/i.test(desc) && have("load")) return "load";
+    if (/בונוס|bonus/i.test(desc) && have("bonus")) return "bonus";
     if (/החזר|refund/i.test(desc) && have("refund")) return "refund";
     if (/דמי כיס|allowance/i.test(desc) && have("allowance")) return "allowance";
     if (/משכורת|עבודה|שכר/i.test(desc) && have("work")) return "work";
