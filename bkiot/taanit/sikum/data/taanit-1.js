@@ -19,7 +19,7 @@ SIKUM.add("taanit", {
 <li><b>שאלה בתפילה:</b> <span class="q">"ולעבדו בכל לבבכם, איזו היא עבודה שבלב? הוי אומר זו תפלה"</span>, וסמוך לו <span class="q">"ונתתי מטר ארצכם בעתו"</span>.</li>
 </ul>
 <div class="box"><div class="bt">שלושה מפתחות שלא נמסרו לשליח (ר' יוחנן) <span class="r">ב.–ב:</span></div>
-<div class="flow"><span class="s">🔑 גשמים<br><small>"יפתח ה' לך את אוצרו הטוב"</small></span><span class="s">🔑 חיה (לידה)<br><small>"ויפתח את רחמה"</small></span><span class="s">🔑 תחיית המתים<br><small>"בפתחי את קברותיכם"</small></span></div>
+<div class="flow"><span class="s">גשמים<br><small>"יפתח ה' לך את אוצרו הטוב"</small></span><span class="s">חיה (לידה)<br><small>"ויפתח את רחמה"</small></span><span class="s">תחיית המתים<br><small>"בפתחי את קברותיכם"</small></span></div>
 <p class="sm">במערבא הוסיפו גם <b>מפתח של פרנסה</b> (<span class="q">"פותח את ידך"</span>). ר' יוחנן לא מנה אותו, כי <span class="q">"גשמים היינו פרנסה"</span>.</p></div>
 </section>
 
