@@ -295,6 +295,92 @@ td.l { text-align: right; }
 .fill { position: absolute; top: 0; bottom: 0; background: #8c7656; color: #fff; font-size: 11px; line-height: 16px; text-align: center; white-space: nowrap; overflow: hidden; border-radius: 2px; }
 .fill.ok { background: #3f7a3a; }
 
+/* ===== כפתור "סיכום למחברת" במסך הבית ===== */
+.btn-nb {
+  width: 100%; margin-top: 10px; padding: 10px 14px; cursor: pointer; text-align: right;
+  display: flex; align-items: center; gap: 12px;
+  background: #fff; color: var(--ink); border: 1.5px solid var(--ink); border-radius: 10px;
+  font-family: var(--sans); font-size: 13px; line-height: 1.35; transition: .15s;
+  background-image: repeating-linear-gradient(transparent 0 21px, #e3e9f3 21px 22px);
+}
+.btn-nb:hover { box-shadow: 0 0 0 3px rgba(42, 32, 23, .12); }
+.btn-nb b { display: block; font-family: var(--serif); font-size: 19px; }
+.btn-nb small { color: var(--ink-2); }
+.nb-ico { font-size: 26px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: var(--ink); color: #fff; flex: none; }
+
+/* ===== מצב מחברת ===== */
+#nb { max-width: 980px; margin: 0 auto; padding: 0 14px 30px; }
+.nb-bar {
+  position: sticky; top: 0; z-index: 5; padding: 10px 0 12px;
+  background: linear-gradient(var(--paper) 85%, rgba(245, 238, 221, 0));
+  font-family: var(--sans); font-size: 13.5px;
+}
+.nb-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.nb-row button { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 7px 13px; cursor: pointer; color: var(--ink); }
+.nb-row button.primary { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 700; }
+.nb-row button:disabled { opacity: .7; cursor: progress; }
+.meter {
+  display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 10px 14px 6px;
+  background: #fff; border: 1px solid var(--line); border-radius: 12px;
+}
+.m-end { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.m-track { flex: 1; }
+#nbLevel {
+  --p: 50%;
+  -webkit-appearance: none; appearance: none; width: 100%; height: 10px; border-radius: 999px; cursor: pointer;
+  /* RTL: הצד הימני הוא "פחות" */
+  direction: rtl;
+  background: linear-gradient(to left, var(--ink) 0 var(--p), #e4dccb var(--p) 100%);
+}
+#nbLevel::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 3px solid var(--ink); box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
+#nbLevel::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 3px solid var(--ink); }
+.m-ticks { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11.5px; color: var(--ink-2); }
+.m-ticks span { cursor: pointer; width: 20%; text-align: center; }
+.m-ticks span:first-child { text-align: right; }
+.m-ticks span:last-child { text-align: left; }
+.m-ticks span.on { color: var(--ink); font-weight: 700; }
+.nb-info { text-align: center; margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+.nb-info b { color: var(--ink); }
+
+.nb-pages { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.nb-page {
+  width: 794px; height: 1123px; flex: none; background: #fff; color: #000; position: relative;
+  box-shadow: 0 10px 30px -14px rgba(0, 0, 0, .45), 0 0 0 1px #ddd;
+  padding: 46px 60px 50px; display: flex; flex-direction: column;
+  font-family: "Frank", "David", serif; font-size: 15.5px; line-height: 1.6;
+}
+.nb-head { display: flex; justify-content: space-between; font-family: var(--sans); font-size: 11px; color: #444; border-bottom: 1px solid #000; padding-bottom: 4px; margin-bottom: 12px; }
+.nb-body { flex: 1; overflow: hidden; }
+.nb-foot { font-family: var(--sans); font-size: 11px; color: #444; text-align: center; padding-top: 6px; }
+.nb-blk { padding-bottom: 1px; }
+.nb-daf { font-weight: 700; font-size: 21px; border-bottom: 2px solid #000; margin: 14px 0 6px; padding-bottom: 1px; }
+.nb-daf small { font-family: var(--sans); font-size: 12px; font-weight: 400; color: #444; margin-inline-start: 6px; }
+.nb-blk:first-child .nb-daf { margin-top: 0; }
+.nb-perek { text-align: center; font-weight: 700; font-size: 18px; border: 1.5px solid #000; padding: 3px 8px; margin: 10px 0 8px; }
+.nb-perek small { font-weight: 400; font-size: 13px; }
+.nb-amud { text-align: center; font-family: var(--sans); font-size: 12px; font-weight: 700; margin: 6px 0 2px; letter-spacing: .1em; }
+.nb-amud::before, .nb-amud::after { content: " ——— "; color: #777; letter-spacing: 0; }
+.nb-h { font-weight: 700; font-size: 17px; margin: 10px 0 2px; }
+.nb-num { display: inline-block; min-width: 1.4em; }
+.nb-ref { font-family: var(--sans); font-size: 12px; font-weight: 400; color: #333; }
+.nb-line { margin: 0 0 2px; padding-inline-start: 1.6em; position: relative; text-align: start; }
+.nb-line::before { content: "•"; position: absolute; right: .55em; }
+.nb-line.sub { padding-inline-start: 3em; }
+.nb-line.sub::before { content: "–"; right: 1.9em; }
+.nb-cap { font-family: var(--sans); font-size: 12px; font-weight: 700; margin: 6px 1.6em 2px 0; }
+.nb-t { width: auto; min-width: 55%; margin: 0 1.6em 6px 0; border-collapse: collapse; font-family: "Frank", serif; font-size: 14.5px; line-height: 1.35; }
+.nb-t th, .nb-t td { border: 1px solid #000; padding: 2px 10px; text-align: right; background: #fff; }
+.nb-t th { font-weight: 700; background: #fff; border-bottom-width: 2px; }
+.nb-hadran { text-align: center; font-weight: 700; margin: 10px 0 4px; }
+.nb-hadran::before, .nb-hadran::after { content: " ❧ "; }
+
+@media (max-width: 830px) {
+  .nb-pages { zoom: .46; }
+  .meter { gap: 6px; padding: 8px 8px 4px; }
+  .m-end { display: none; }
+  .m-ticks { font-size: 10.5px; }
+}
+
 /* ===== מצב שחור-לבן (תצוגה והדפסה) ===== */
 body.bw {
   --accent: #000; --accent-2: #000; --gold: #555; --ink: #000; --ink-2: #333;
@@ -339,6 +425,7 @@ body.bw .doc .r { color: #000; background: #e6e6e6; }
 
 /* ===== הדפסה ===== */
 @page { size: A4; margin: 9mm 9mm 10mm; }
+@page nbpage { size: A4; margin: 0; }
 @media print {
   body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .topbar, .foot, .toolbar, #home { display: none !important; }
@@ -367,6 +454,12 @@ body.bw .doc .r { color: #000; background: #e6e6e6; }
   .pb-name { font-size: 13pt; }
   .r { font-size: 6.8pt; }
   .doc-foot { font-size: 7pt; margin-top: 6px; }
+  /* מצב מחברת: כל עמוד מוכן הוא עמוד A4 */
+  body.mode-nb #out, body.mode-nb .nb-bar { display: none !important; }
+  body.mode-nb #nb { max-width: none; padding: 0; margin: 0; }
+  body.mode-nb .nb-pages { display: block; zoom: 1; }
+  body.mode-nb .nb-page { page: nbpage; box-shadow: none; break-after: page; margin: 0; }
+  body.mode-nb .nb-page:last-child { break-after: auto; }
   /* הדפסה רגילה (לא דחוסה) */
   body.print-roomy .doc-body { column-count: 1; }
   body.print-roomy .doc { font-size: 11.5pt; line-height: 1.5; }

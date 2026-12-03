@@ -14,10 +14,14 @@ window.SIKUM = {
         { n: 3, he: "שלישי", name: "סדר תעניות אלו", from: 18, to: 26 },
         { n: 4, he: "רביעי", name: "בשלשה פרקים", from: 26, to: 31 }
       ],
-      dafim: {}
+      dafim: {},
+      notebook: {}
     }
   },
   add(id, dafim) {
     Object.assign(this.books[id].dafim, dafim);
+  },
+  addNotebook(id, dafim) {
+    Object.assign(this.books[id].notebook, dafim);
   }
 };
