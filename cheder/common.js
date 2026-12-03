@@ -1,12 +1,18 @@
 // =====================================================================
 //  תורנויות חדר - עזרים משותפים לאתר ולניהול: התחברות, הודעות, חלוניות
 // =====================================================================
-import { app, db, SDK, ADMIN_EMAIL, firebaseConfig } from "../firebase/config.js";
+import { SDK, ADMIN_EMAIL, firebaseConfig } from "../firebase/config.js";
+const { initializeApp, getApps } = await import(`${SDK}/firebase-app.js`);
 const AUTH = await import(`${SDK}/firebase-auth.js`);
 export const FS = await import(`${SDK}/firebase-firestore.js`);
 const { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } = AUTH;
 
-export { app, db, SDK, ADMIN_EMAIL, firebaseConfig };
+// אפליקציית Firebase נפרדת בשם "cheder": אותו פרויקט ואותו מסד נתונים, אבל ההתחברות נשמרת בנפרד.
+// אתרים אחרים באותו דומיין (reembir.com/b/...) נכנסים אנונימית או מנתקים מי שאינו המנהל שלהם -
+// בלי ההפרדה זה היה מחליף/מנתק גם את ההתחברות כאן.
+export const app = getApps().find(a => a.name === "cheder") || initializeApp(firebaseConfig, "cheder");
+export const db = FS.getFirestore(app);
+export { SDK, ADMIN_EMAIL, firebaseConfig };
 export const auth = getAuth(app);
 
 // בדיקות מקומיות בלבד: http://localhost:.../cheder/?emu  (אמולטורים של Firebase). לא פעיל באתר האמיתי

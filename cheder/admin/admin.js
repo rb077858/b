@@ -5,8 +5,8 @@
 import {
   db, FS, $, esc, emailKey, isAdminUser, ADMIN_EMAIL, authError, signIn, watchAuth, logout,
   toggleTheme, toast, sheet, confirmSheet, GOOGLE_SVG
-} from "../common.js?v=13";
-import * as C from "../core.js?v=13";
+} from "../common.js?v=14";
+import * as C from "../core.js?v=14";
 
 const { doc, collection, setDoc, deleteDoc, onSnapshot, query, orderBy, limit, serverTimestamp } = FS;
 
@@ -28,7 +28,7 @@ $("themeBtn").onclick = () => toggleTheme();
 watchAuth(async u => {
   S.unsubs.forEach(f => f()); S.unsubs = [];
   $("boot").classList.add("hidden");
-  if (!u) { $("app").classList.add("hidden"); $("login").classList.remove("hidden"); return; }
+  if (!u || !u.email || u.isAnonymous) { if (u) await logout().catch(() => {}); $("app").classList.add("hidden"); $("login").classList.remove("hidden"); return; }
   if (!isAdminUser(u)) {
     $("loginErr").textContent = `לחשבון ${u.email} אין הרשאת ניהול.`;
     await logout(); return;

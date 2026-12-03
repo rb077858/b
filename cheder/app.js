@@ -8,8 +8,8 @@
 import {
   db, FS, $, esc, emailKey, isAdminUser, authError, signIn, watchAuth, logout,
   toggleTheme, toast, sheet, confirmSheet, colorOf, initials, GOOGLE_SVG
-} from "./common.js?v=13";
-import * as C from "./core.js?v=13";
+} from "./common.js?v=14";
+import * as C from "./core.js?v=14";
 
 const { doc, collection, getDoc, setDoc, updateDoc, addDoc, deleteDoc, onSnapshot, query, where, orderBy, limit, runTransaction, writeBatch, serverTimestamp, deleteField, arrayUnion, arrayRemove } = FS;
 
@@ -74,6 +74,8 @@ async function start(u) {
   $("boot").classList.add("hidden");
   $("joinBox").classList.add("hidden");
   if (!u) { showLogin(); return; }
+  // משתמש בלי מייל (למשל כניסה אנונימית) - לא שייך לכאן, מבקשים להתחבר עם Google
+  if (!u.email || u.isAnonymous) { await logout().catch(() => {}); return; }
   S.user = u;
   let m = null;
   try {
