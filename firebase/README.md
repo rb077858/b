@@ -10,6 +10,7 @@
 | (אוסף `memes`) | הממים שנשלחו מ-`memes/`: כל אחד יוצר, רק אדמין קורא/עורך/מוחק (ראו `memes/README.md`) |
 | (אוסף `kr_rooms`) | קופה ראשית: חדרי צפייה משותפת ומסך ענק. בלי התחברות - מי שיש לו את הקישור (מזהה אקראי). אי אפשר לרשום את כל החדרים, ואי אפשר להחליף את יוצר החדר (ראו `kupa-rashit/README.md`). משמש גם את "מסך גדול" (`big-screen/`) |
 | (`hg_*` collections) | Raffles (`hagrala/`): no sign-up, anonymous sign-in + management key in the link (see `hagrala/README.md`) |
+| (אוסף `cd_users`) | כרטיס: דמי כיס והוצאות. כל משתמש Google רואה וכותב רק את `cd_users/<uid>` ואת התנועות שלו (ראו `card/README.md`) |
 | `rules-test/` | בדיקות לחוקים מול אמולטור |
 
 ## מבנה הנתונים

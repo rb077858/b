@@ -627,6 +627,71 @@ service cloud.firestore {
       }
     }
 
+    // =================================================================
+    //  כרטיס (card) - דמי כיס והוצאות. כל משתמש (Google) רואה וכותב רק את שלו.
+    //  cd_users/<uid>              הגדרות: שם, קטגוריות, דמי כיס
+    //  cd_users/<uid>/tx/<id>      תנועות (סכומים באגורות)
+    //  cd_users/<uid>/months/<ym>  מספר קבלה ומה כבר שולם בחודש
+    // =================================================================
+    function cdMe(uid) {
+      return signedIn() && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function cdStr(v, max) {
+      return v is string && v.size() <= max;
+    }
+    function cdUser(d) {
+      return d.keys().hasOnly(['name', 'parent', 'cats', 'allowance', 'rules', 'receiptNo', 'email', 'created'])
+        && cdStr(d.get('name', ''), 40)
+        && cdStr(d.get('parent', ''), 30)
+        && cdStr(d.get('email', ''), 200)
+        && (!('cats' in d) || (d.cats is list && d.cats.size() <= 60))
+        && (!('rules' in d) || (d.rules is map && d.rules.size() <= 400))
+        && (!('allowance' in d) || (d.allowance is map
+              && d.allowance.keys().hasOnly(['enabled', 'mode', 'amount', 'refundDefault'])
+              && d.allowance.get('enabled', false) is bool
+              && d.allowance.get('mode', 'fixed') in ['fixed', 'expenses']
+              && d.allowance.get('amount', 0) is int
+              && d.allowance.get('amount', 0) >= 0 && d.allowance.get('amount', 0) <= 10000000))
+        && (!('receiptNo' in d) || (d.receiptNo is int && d.receiptNo >= 0))
+        && (!('created' in d) || d.created is number);
+    }
+    function cdTx(d) {
+      return d.keys().hasOnly(['type', 'amount', 'date', 'cat', 'desc', 'note', 'refund', 'items', 'key', 'src', 't', 'u'])
+        && d.keys().hasAll(['type', 'amount', 'date', 'cat'])
+        && d.type in ['expense', 'income']
+        && d.amount is int && d.amount > 0 && d.amount <= 10000000
+        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && cdStr(d.cat, 40)
+        && cdStr(d.get('desc', ''), 120)
+        && cdStr(d.get('note', ''), 500)
+        && d.get('refund', false) is bool
+        && (!('items' in d) || (d.items is list && d.items.size() <= 50))
+        && cdStr(d.get('key', ''), 120)
+        && cdStr(d.get('src', ''), 20)
+        && (!('t' in d) || d.t is number)
+        && (!('u' in d) || d.u is number);
+    }
+    match /cd_users/{uid} {
+      allow read, delete: if cdMe(uid);
+      allow create, update: if cdMe(uid) && cdUser(request.resource.data);
+
+      match /tx/{id} {
+        allow read, delete: if cdMe(uid);
+        allow create, update: if cdMe(uid) && cdTx(request.resource.data);
+      }
+      match /months/{ym} {
+        allow read, delete: if cdMe(uid);
+        allow create, update: if cdMe(uid) && ym.matches('^[0-9]{4}-[0-9]{2}$')
+          && request.resource.data.keys().hasOnly(['no', 'paid', 'paidAt', 'paidTx'])
+          && request.resource.data.get('no', 0) is int
+          && request.resource.data.get('paid', 0) is int
+          && request.resource.data.get('paid', 0) >= 0
+          && request.resource.data.get('paidAt', 0) is number
+          && (!('paidTx' in request.resource.data) || (request.resource.data.paidTx is list && request.resource.data.paidTx.size() <= 20));
+      }
+    }
+
     // כל השאר - אדמין בלבד
     match /{document=**} {
       allow read, write: if isAdmin();
