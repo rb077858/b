@@ -692,6 +692,265 @@ service cloud.firestore {
       }
     }
 
+    // =================================================================
+    //  Kinly (kinly/): family device management. Collections kn_*
+    //  Parents: Google sign-in. Child devices: anonymous sign-in, bound to
+    //  one family by a single-use enrollment code. See kinly/README.md
+    // =================================================================
+    function knDoc(path) {
+      return /databases/$(database)/documents/$(path);
+    }
+    function knSignedIn() {
+      return request.auth != null;
+    }
+    function knIsGoogle() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function knFamilyPath(fid) {
+      return /databases/$(database)/documents/kn_families/$(fid);
+    }
+    function knIsParent(fid) {
+      return knIsGoogle()
+        && exists(knFamilyPath(fid))
+        && request.auth.uid in get(knFamilyPath(fid)).data.parents;
+    }
+    function knDevicePath(fid, did) {
+      return /databases/$(database)/documents/kn_families/$(fid)/devices/$(did);
+    }
+    // The signed-in device itself, enrolled in this family
+    function knIsThisDevice(fid, did) {
+      return knSignedIn() && request.auth.uid == did && exists(knDevicePath(fid, did));
+    }
+    function knIsFamilyDevice(fid) {
+      return knSignedIn() && exists(knDevicePath(fid, request.auth.uid));
+    }
+    function knStr(v, min, max) {
+      return v is string && v.size() >= min && v.size() <= max;
+    }
+    function knIdList(v) {
+      return v is list && v.size() <= 20;
+    }
+    function knEnrollPath(code) {
+      return /databases/$(database)/documents/kn_enroll/$(code);
+    }
+
+    match /kn_families/{fid} {
+      // The owner may read their own family document even before it exists (first sign-in check).
+      allow read: if (knIsGoogle() && request.auth.uid == fid) || knIsParent(fid) || knIsFamilyDevice(fid);
+      // A parent creates their own family; its id is their uid
+      allow create: if knIsGoogle()
+        && fid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['parents', 'owner', 'name', 'createdAt'])
+        && request.resource.data.parents == [request.auth.uid]
+        && request.resource.data.owner == request.auth.uid
+        && knStr(request.resource.data.name, 1, 60)
+        && request.resource.data.createdAt == request.time;
+      allow update: if knIsParent(fid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && knStr(request.resource.data.name, 1, 60);
+      allow delete: if false;
+
+      match /children/{cid} {
+        allow read: if knIsParent(fid) || knIsFamilyDevice(fid);
+        allow create, update: if knIsParent(fid)
+          && request.resource.data.keys().hasOnly(['name', 'color', 'birthYear', 'createdAt'])
+          && knStr(request.resource.data.name, 1, 40)
+          && knStr(request.resource.data.get('color', '#5b5bd6'), 1, 12)
+          && (request.resource.data.get('birthYear', 0) is int);
+        allow delete: if knIsParent(fid);
+      }
+
+      match /devices/{did} {
+        allow read: if knIsParent(fid) || (knSignedIn() && request.auth.uid == did);
+        // Enrollment: the device claims an unused, unexpired code of this family in the same batch
+        // that marks the code used (see kn_enroll update below).
+        allow create: if knSignedIn()
+          && request.auth.uid == did
+          && request.resource.data.keys().hasOnly(['name', 'childIds', 'shared', 'enrollCode', 'method',
+                                                   'enrolledAt', 'info', 'state', 'fcmToken', 'lastSeen'])
+          && request.resource.data.enrollCode is string
+          && request.resource.data.enrolledAt == request.time
+          && get(knEnrollPath(request.resource.data.enrollCode)).data.fid == fid
+          && get(knEnrollPath(request.resource.data.enrollCode)).data.used == false
+          && get(knEnrollPath(request.resource.data.enrollCode)).data.get('revoked', false) == false
+          && get(knEnrollPath(request.resource.data.enrollCode)).data.exp > request.time
+          && request.resource.data.childIds == get(knEnrollPath(request.resource.data.enrollCode)).data.childIds
+          && request.resource.data.shared == get(knEnrollPath(request.resource.data.enrollCode)).data.shared
+          && getAfter(knEnrollPath(request.resource.data.enrollCode)).data.usedBy == request.auth.uid
+          && knStr(request.resource.data.name, 1, 60);
+        allow update: if
+          (knIsParent(fid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'childIds', 'shared'])
+            && knStr(request.resource.data.name, 1, 60)
+            && knIdList(request.resource.data.childIds)
+            && request.resource.data.shared is bool)
+          || (knSignedIn() && request.auth.uid == did
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'info', 'fcmToken', 'lastSeen'])
+            && request.resource.data.state is map
+            && request.resource.data.info is map);
+        allow delete: if knIsParent(fid);
+      }
+
+      // Desired policy for one device. Parents write it, only that device (and parents) can read it.
+      match /policies/{did} {
+        allow read: if knIsParent(fid) || knIsThisDevice(fid, did);
+        allow create, update: if knIsParent(fid)
+          && request.resource.data.keys().hasOnly(['fid', 'v', 'settings', 'hiddenApps', 'profileId',
+                                                   'profileName', 'updatedAt', 'updatedBy'])
+          && request.resource.data.fid == fid
+          && request.resource.data.v is int
+          && (resource == null || request.resource.data.v > resource.data.v)
+          && request.resource.data.settings is map
+          && request.resource.data.settings.size() <= 100
+          && request.resource.data.hiddenApps is list
+          && request.resource.data.hiddenApps.size() <= 500
+          && request.resource.data.updatedBy == request.auth.uid
+          && request.resource.data.updatedAt == request.time
+          && exists(knDevicePath(fid, did));
+        allow delete: if knIsParent(fid);
+      }
+
+      // Launchable apps the device reports, so parents can pick apps to hide
+      match /deviceApps/{did} {
+        allow read: if knIsParent(fid) || knIsThisDevice(fid, did);
+        allow write: if knIsThisDevice(fid, did)
+          && request.resource.data.keys().hasOnly(['apps', 'updatedAt', 'hash'])
+          && request.resource.data.apps is list
+          && request.resource.data.apps.size() <= 1000;
+        allow delete: if knIsParent(fid);
+      }
+
+      match /profiles/{pid} {
+        allow read, delete: if knIsParent(fid);
+        allow create, update: if knIsParent(fid)
+          && request.resource.data.keys().hasOnly(['name', 'description', 'settings', 'hiddenApps', 'updatedAt'])
+          && knStr(request.resource.data.name, 1, 60)
+          && request.resource.data.settings is map
+          && request.resource.data.settings.size() <= 100
+          && request.resource.data.hiddenApps is list
+          && request.resource.data.hiddenApps.size() <= 500;
+      }
+
+      match /commands/{cmd} {
+        allow read: if knIsParent(fid)
+          || (knSignedIn() && resource.data.did == request.auth.uid && knIsFamilyDevice(fid));
+        allow create: if knIsParent(fid)
+          && request.resource.data.keys().hasOnly(['did', 'type', 'status', 'createdAt', 'createdBy'])
+          && request.resource.data.type in ['lock', 'reboot', 'sync', 'release']
+          && request.resource.data.status == 'pending'
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && exists(knDevicePath(fid, request.resource.data.did));
+        // The device reports the result; the parent can cancel a pending command
+        allow update: if
+          (knSignedIn() && resource.data.did == request.auth.uid && knIsFamilyDevice(fid)
+            && resource.data.status == 'pending'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneAt', 'error'])
+            && request.resource.data.status in ['done', 'failed'])
+          || (knIsParent(fid)
+            && resource.data.status == 'pending'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+            && request.resource.data.status == 'cancelled');
+        allow delete: if knIsParent(fid);
+      }
+
+      match /events/{eid} {
+        allow read, delete: if knIsParent(fid);
+        allow create: if knIsFamilyDevice(fid)
+          && request.resource.data.keys().hasOnly(['did', 'type', 'title', 'message', 'at'])
+          && request.resource.data.did == request.auth.uid
+          && knStr(request.resource.data.type, 1, 30)
+          && knStr(request.resource.data.title, 1, 100)
+          && knStr(request.resource.data.message, 0, 500)
+          && request.resource.data.at == request.time;
+      }
+
+      // Kids Mode configuration for one device: parents write, only that device (and parents) read
+      match /kidsMode/{did} {
+        allow read: if knIsParent(fid) || knIsThisDevice(fid, did);
+        allow create, update: if knIsParent(fid)
+          && request.resource.data.keys().hasOnly(['fid', 'v', 'enabled', 'lockTask', 'pausedUntil', 'showClock',
+                                                   'showDate', 'columns', 'buttonSize', 'exitPin', 'allowedSites',
+                                                   'layouts', 'updatedAt', 'updatedBy'])
+          && request.resource.data.fid == fid
+          && request.resource.data.v is int
+          && (resource == null || request.resource.data.v > resource.data.v)
+          && request.resource.data.enabled is bool
+          && request.resource.data.layouts is list
+          && request.resource.data.layouts.size() >= 1
+          && request.resource.data.layouts.size() <= 8
+          && request.resource.data.allowedSites is list
+          && request.resource.data.allowedSites.size() <= 30
+          && request.resource.data.updatedBy == request.auth.uid
+          && request.resource.data.updatedAt == request.time
+          && exists(knDevicePath(fid, did));
+        allow delete: if knIsParent(fid);
+      }
+
+      // Earlier Kids Mode configurations ("restore previous") and reusable layouts: parents only
+      match /kidsHistory/{hid} {
+        allow read, delete: if knIsParent(fid);
+        allow create: if knIsParent(fid)
+          && request.resource.data.keys().hasOnly(['did', 'config', 'savedAt', 'savedBy'])
+          && request.resource.data.config is map
+          && request.resource.data.savedBy == request.auth.uid;
+      }
+      match /kidsLayouts/{lid} {
+        allow read, delete: if knIsParent(fid);
+        allow create, update: if knIsParent(fid)
+          && request.resource.data.keys().hasOnly(['name', 'layout', 'updatedAt'])
+          && knStr(request.resource.data.name, 1, 60)
+          && request.resource.data.layout is map;
+      }
+
+      match /parentTokens/{token} {
+        allow read: if knIsParent(fid);
+        allow write: if knIsParent(fid)
+          && request.resource.data.keys().hasOnly(['uid', 'updatedAt', 'platform'])
+          && request.resource.data.uid == request.auth.uid;
+        allow delete: if knIsParent(fid);
+      }
+    }
+
+    // Single-use enrollment codes: 12 random characters from a 31-letter alphabet, valid 24 hours.
+    // Reading one requires knowing it (no listing except a family's own history).
+    match /kn_enroll/{code} {
+      allow get: if knSignedIn();
+      allow list: if knIsGoogle() && resource.data.fid == request.auth.uid;
+      allow create: if knIsParent(request.resource.data.fid)
+        && code.size() == 12
+        && request.resource.data.keys().hasOnly(['fid', 'childIds', 'shared', 'deviceName', 'method',
+                                                 'used', 'createdBy', 'createdAt', 'exp'])
+        && request.resource.data.used == false
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.exp is timestamp
+        && request.resource.data.exp > request.time
+        && request.resource.data.exp <= request.time + duration.value(25, 'h')
+        && knIdList(request.resource.data.childIds)
+        && request.resource.data.shared is bool
+        && knStr(request.resource.data.get('deviceName', 'Device'), 0, 60)
+        && request.resource.data.method in ['qr', 'usb', 'script', 'code'];
+      allow update: if
+        // The enrolling device marks the code used, in the same batch that creates its device document
+        (knSignedIn()
+          && resource.data.used == false
+          && resource.data.get('revoked', false) == false
+          && resource.data.exp > request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedBy', 'usedAt', 'deviceModel'])
+          && request.resource.data.used == true
+          && request.resource.data.usedBy == request.auth.uid
+          && request.resource.data.usedAt == request.time
+          && existsAfter(knDevicePath(resource.data.fid, request.auth.uid)))
+        // A parent can revoke an unused code
+        || (knIsParent(resource.data.fid)
+          && resource.data.used == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked'])
+          && request.resource.data.revoked == true);
+      allow delete: if knIsParent(resource.data.fid);
+    }
+
     // כל השאר - אדמין בלבד
     match /{document=**} {
       allow read, write: if isAdmin();
