@@ -122,6 +122,18 @@ await no('non-member posts event', setDoc(doc(D2, 'kn_families/parentA/events/e3
 await no('device cannot read events', getDoc(doc(D, 'kn_families/parentA/events/e1')));
 await ok('parent reads events', getDocs(collection(P, 'kn_families/parentA/events')));
 
+console.log('--- location & ring');
+const loc = (o = {}) => ({ lat: 32.08, lng: 34.78, acc: 12, battery: 80, at: serverTimestamp(), ...o });
+await ok('device writes its location', setDoc(doc(D, 'kn_families/parentA/locations/dev1'), loc()));
+await no('device writes another device location', setDoc(doc(D, 'kn_families/parentA/locations/dev2'), loc()));
+await no('bad latitude', setDoc(doc(D, 'kn_families/parentA/locations/dev1'), loc({ lat: 200 })));
+await no('extra field in location', setDoc(doc(D, 'kn_families/parentA/locations/dev1'), loc({ address: 'x' })));
+await ok('parent reads location', getDoc(doc(P, 'kn_families/parentA/locations/dev1')));
+await no('other family reads location', getDoc(doc(Q, 'kn_families/parentA/locations/dev1')));
+await no('device cannot read location back', getDoc(doc(D, 'kn_families/parentA/locations/dev1')));
+await ok('parent sends ring', setDoc(doc(P, 'kn_families/parentA/commands/r1'), cmd({ type: 'ring' })));
+await ok('parent sends locate', setDoc(doc(P, 'kn_families/parentA/commands/r2'), cmd({ type: 'locate' })));
+
 console.log('--- kidsMode');
 const kids = (o = {}) => ({ fid: 'parentA', v: 1, enabled: true, lockTask: true, pausedUntil: 0, showClock: true, showDate: true, columns: 0, buttonSize: 'l', exitPin: null, allowedSites: ['khanacademy.org'], layouts: [{ id: 'shared', name: 'Fun', tiles: [] }], updatedAt: serverTimestamp(), updatedBy: 'parentA', ...o });
 await ok('parent writes kids mode', setDoc(doc(P, 'kn_families/parentA/kidsMode/dev1'), kids()));

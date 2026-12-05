@@ -837,7 +837,7 @@ service cloud.firestore {
           || (knSignedIn() && resource.data.did == request.auth.uid && knIsFamilyDevice(fid));
         allow create: if knIsParent(fid)
           && request.resource.data.keys().hasOnly(['did', 'type', 'status', 'createdAt', 'createdBy'])
-          && request.resource.data.type in ['lock', 'reboot', 'sync', 'release']
+          && request.resource.data.type in ['lock', 'reboot', 'sync', 'release', 'ring', 'locate']
           && request.resource.data.status == 'pending'
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdAt == request.time
@@ -863,6 +863,18 @@ service cloud.firestore {
           && knStr(request.resource.data.type, 1, 30)
           && knStr(request.resource.data.title, 1, 100)
           && knStr(request.resource.data.message, 0, 500)
+          && request.resource.data.at == request.time;
+      }
+
+      // Last known location of a device. Only written when a parent turned location sharing on;
+      // only that device writes it, only the family's parents read it.
+      match /locations/{did} {
+        allow read, delete: if knIsParent(fid);
+        allow write: if knIsThisDevice(fid, did)
+          && request.resource.data.keys().hasOnly(['lat', 'lng', 'acc', 'at', 'battery'])
+          && request.resource.data.lat is number && request.resource.data.lat >= -90 && request.resource.data.lat <= 90
+          && request.resource.data.lng is number && request.resource.data.lng >= -180 && request.resource.data.lng <= 180
+          && request.resource.data.acc is number
           && request.resource.data.at == request.time;
       }
 
