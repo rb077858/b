@@ -134,6 +134,18 @@ await no('device cannot read location back', getDoc(doc(D, 'kn_families/parentA/
 await ok('parent sends ring', setDoc(doc(P, 'kn_families/parentA/commands/r1'), cmd({ type: 'ring' })));
 await ok('parent sends locate', setDoc(doc(P, 'kn_families/parentA/commands/r2'), cmd({ type: 'locate' })));
 
+console.log('--- app approval');
+const req = (o = {}) => ({ did: 'dev1', pkg: 'com.game.new', label: 'New Game', status: 'pending', at: serverTimestamp(), ...o });
+await ok('device files an approval request', setDoc(doc(D, 'kn_families/parentA/appRequests/dev1_com.game.new'), req()));
+await no('device files a request for another device', setDoc(doc(D, 'kn_families/parentA/appRequests/dev2_com.game.new'), req({ did: 'dev2' })));
+await no('device cannot approve itself', setDoc(doc(D, 'kn_families/parentA/appRequests/dev1_com.game.new'), req({ status: 'approved' })));
+await ok('parent reads requests', getDocs(query(collection(P, 'kn_families/parentA/appRequests'), where('status', '==', 'pending'))));
+await ok('parent approves', updateDoc(doc(P, 'kn_families/parentA/appRequests/dev1_com.game.new'), { status: 'approved' }));
+await no('other family cannot read requests', getDocs(collection(Q, 'kn_families/parentA/appRequests')));
+await ok('parent sends uninstall', setDoc(doc(P, 'kn_families/parentA/commands/u1'), cmd({ type: 'uninstall', pkg: 'com.game.new' })));
+await no('uninstall without package', setDoc(doc(P, 'kn_families/parentA/commands/u2'), cmd({ type: 'uninstall' })));
+await ok('policy with approved apps', setDoc(doc(P, 'kn_families/parentA/policies/dev1'), policy({ v: 50, approvedApps: ['com.game.new'] })));
+
 console.log('--- kidsMode');
 const kids = (o = {}) => ({ fid: 'parentA', v: 1, enabled: true, lockTask: true, pausedUntil: 0, showClock: true, showDate: true, columns: 0, buttonSize: 'l', exitPin: null, allowedSites: ['khanacademy.org'], layouts: [{ id: 'shared', name: 'Fun', tiles: [] }], updatedAt: serverTimestamp(), updatedBy: 'parentA', ...o });
 await ok('parent writes kids mode', setDoc(doc(P, 'kn_families/parentA/kidsMode/dev1'), kids()));

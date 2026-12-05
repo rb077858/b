@@ -796,7 +796,7 @@ service cloud.firestore {
       match /policies/{did} {
         allow read: if knIsParent(fid) || knIsThisDevice(fid, did);
         allow create, update: if knIsParent(fid)
-          && request.resource.data.keys().hasOnly(['fid', 'v', 'settings', 'hiddenApps', 'profileId',
+          && request.resource.data.keys().hasOnly(['fid', 'v', 'settings', 'hiddenApps', 'approvedApps', 'profileId',
                                                    'profileName', 'updatedAt', 'updatedBy'])
           && request.resource.data.fid == fid
           && request.resource.data.v is int
@@ -805,6 +805,8 @@ service cloud.firestore {
           && request.resource.data.settings.size() <= 100
           && request.resource.data.hiddenApps is list
           && request.resource.data.hiddenApps.size() <= 500
+          && request.resource.data.get('approvedApps', []) is list
+          && request.resource.data.get('approvedApps', []).size() <= 500
           && request.resource.data.updatedBy == request.auth.uid
           && request.resource.data.updatedAt == request.time
           && exists(knDevicePath(fid, did));
@@ -836,8 +838,9 @@ service cloud.firestore {
         allow read: if knIsParent(fid)
           || (knSignedIn() && resource.data.did == request.auth.uid && knIsFamilyDevice(fid));
         allow create: if knIsParent(fid)
-          && request.resource.data.keys().hasOnly(['did', 'type', 'status', 'createdAt', 'createdBy'])
-          && request.resource.data.type in ['lock', 'reboot', 'sync', 'release', 'ring', 'locate']
+          && request.resource.data.keys().hasOnly(['did', 'type', 'pkg', 'status', 'createdAt', 'createdBy'])
+          && request.resource.data.type in ['lock', 'reboot', 'sync', 'release', 'ring', 'locate', 'uninstall']
+          && (request.resource.data.type != 'uninstall' || request.resource.data.pkg is string)
           && request.resource.data.status == 'pending'
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdAt == request.time
@@ -864,6 +867,23 @@ service cloud.firestore {
           && knStr(request.resource.data.title, 1, 100)
           && knStr(request.resource.data.message, 0, 500)
           && request.resource.data.at == request.time;
+      }
+
+      // Apps the child installed while "New apps need parent approval" is on. The device creates and
+      // refreshes its own requests (always 'pending'); parents read them and record their decision.
+      match /appRequests/{rid} {
+        allow read, delete: if knIsParent(fid);
+        allow create, update: if (knIsFamilyDevice(fid)
+            && request.resource.data.keys().hasOnly(['did', 'pkg', 'label', 'status', 'at'])
+            && request.resource.data.did == request.auth.uid
+            && rid == request.auth.uid + '_' + request.resource.data.pkg
+            && knStr(request.resource.data.pkg, 3, 255)
+            && knStr(request.resource.data.label, 0, 100)
+            && request.resource.data.status == 'pending'
+            && request.resource.data.at == request.time)
+          || (knIsParent(fid) && resource != null
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+            && request.resource.data.status in ['approved', 'removed']);
       }
 
       // Last known location of a device. Only written when a parent turned location sharing on;
