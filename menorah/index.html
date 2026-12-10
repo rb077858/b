@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>חנוכייה מזמרת</title>
+<meta name="description" content="חנוכייה מזמרת: נוגעים בנר והוא מתחיל לשיר את מי ימלל. נוגעים בשמש וכל הנרות שרים יחד במקהלה.">
+<meta name="theme-color" content="#0b1030">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🕎%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;700;900&display=swap">
+<style>
+  :root { --gold: #f6c453; --bg1: #0b1030; --bg2: #1d1550; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    font-family: Heebo, system-ui, sans-serif; color: #fff;
+    background: radial-gradient(120% 80% at 50% 0%, var(--bg2), var(--bg1) 70%);
+    display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  }
+  #stars { position: fixed; inset: 0; pointer-events: none; }
+  .star { position: absolute; width: 2px; height: 2px; background: #fff; border-radius: 50%; animation: tw 3s ease-in-out infinite; }
+  @keyframes tw { 50% { opacity: .2; } }
+  header { text-align: center; padding: 12px 12px 0; position: relative; z-index: 1; }
+  h1 { margin: 0; font-size: clamp(26px, 7vw, 40px); font-weight: 900; color: var(--gold);
+       text-shadow: 0 0 18px rgba(246,196,83,.55); letter-spacing: .5px; }
+  .hint { margin: 4px 0 0; font-size: clamp(13px, 3.6vw, 16px); opacity: .85; min-height: 1.4em; transition: opacity .3s; }
+  #stage { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; }
+  #menorah { width: 100%; height: 100%; max-width: 900px; display: block; overflow: visible; }
+  .hit { fill: transparent; cursor: pointer; }
+  .flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flick .18s ease-in-out infinite alternate; }
+  .flame.alt { animation-duration: .23s; animation-direction: alternate-reverse; }
+  @keyframes flick { from { transform: scale(1, 1) skewX(-2deg); } to { transform: scale(.92, 1.08) skewX(3deg); } }
+  .fire, .glow { transition: opacity .35s; }
+  .candle-g { transition: transform .12s; transform-box: fill-box; transform-origin: 50% 100%; }
+  .candle-g.bop { transform: scaleY(1.04) scaleX(.97); }
+  .note { font-size: 34px; fill: #ffe9a8; pointer-events: none; animation: rise 1.6s ease-out forwards; }
+  @keyframes rise { from { opacity: 1; transform: translate(0,0) rotate(0deg); } to { opacity: 0; transform: translate(var(--dx), -150px) rotate(var(--rot)); } }
+  .smoke { fill: #ccd; opacity: .0; pointer-events: none; animation: smoke 1.4s ease-out forwards; }
+  @keyframes smoke { 0% { opacity: .55; transform: translate(0,0) scale(.6); } 100% { opacity: 0; transform: translate(10px,-90px) scale(2.2); } }
+  #lyrics {
+    text-align: center; font-size: clamp(20px, 5.6vw, 30px); font-weight: 700; min-height: 1.6em;
+    padding: 0 10px; line-height: 1.5; position: relative; z-index: 1;
+  }
+  #lyrics .s { opacity: .4; transition: opacity .15s, color .15s; }
+  #lyrics .s.on { opacity: 1; color: var(--gold); text-shadow: 0 0 12px rgba(246,196,83,.8); }
+  #lyrics .s.done { opacity: .9; }
+  .bar { display: flex; gap: 8px; justify-content: center; padding: 10px 10px 14px; flex-wrap: wrap; position: relative; z-index: 1; }
+  .btn {
+    font: inherit; font-weight: 700; font-size: clamp(15px, 4vw, 17px); color: #1a1240;
+    background: linear-gradient(#ffe08a, #f0b43c); border: 0; border-radius: 999px;
+    padding: 11px 16px; min-height: 46px; box-shadow: 0 4px 0 #b07a1c, 0 6px 14px rgba(0,0,0,.35);
+    cursor: pointer;
+  }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #b07a1c; }
+  .btn.ghost { background: rgba(255,255,255,.12); color: #fff; box-shadow: inset 0 0 0 2px rgba(255,255,255,.25); }
+  .btn.ghost:active { transform: translateY(1px); }
+  #toast {
+    position: fixed; left: 50%; top: 22%; transform: translate(-50%, -10px); opacity: 0;
+    background: rgba(0,0,0,.6); padding: 8px 16px; border-radius: 999px; font-weight: 700;
+    pointer-events: none; transition: opacity .25s, transform .25s; z-index: 5; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  @media (orientation: landscape) and (max-height: 520px) {
+    header { padding-top: 4px; } .hint { display: none; } .bar { padding: 4px 10px 8px; }
+    #lyrics { font-size: 20px; min-height: 1.4em; }
+  }
+</style>
+</head>
+<body>
+<div id="stars"></div>
+<header>
+  <h1>חנוכייה מזמרת</h1>
+  <p class="hint" id="hint">נגעו בנר כדי שישיר · נגעו בשמש וכולם ישירו יחד</p>
+</header>
+<div id="stage"><svg id="menorah" viewBox="0 0 900 820" preserveAspectRatio="xMidYMid meet" aria-label="חנוכייה"></svg></div>
+<div id="lyrics" aria-live="off"></div>
+<div class="bar">
+  <button class="btn" id="allBtn" type="button">🎶 כולם שרים</button>
+  <button class="btn ghost" id="hushBtn" type="button">🤫 שקט</button>
+  <button class="btn ghost" id="blowBtn" type="button">💨 כיבוי</button>
+</div>
+<div id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+const SVGNS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('menorah');
+const el = (tag, attrs = {}, parent) => {
+  const n = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+};
+
+/* ---------- stars ---------- */
+const starBox = document.getElementById('stars');
+for (let i = 0; i < 60; i++) {
+  const s = document.createElement('div');
+  s.className = 'star';
+  s.style.left = Math.random() * 100 + '%';
+  s.style.top = Math.random() * 60 + '%';
+  s.style.animationDelay = (Math.random() * 3) + 's';
+  s.style.opacity = .3 + Math.random() * .7;
+  starBox.appendChild(s);
+}
+
+/* ---------- the song: מי ימלל (traditional) ---------- */
+// pitch-class sets used to build harmony lines
+const MAJ = [0, 2, 4, 5, 7, 9, 11];
+const GMIN = [7, 9, 10, 0, 2, 3, 6];
+const CMIN = [0, 2, 3, 5, 7, 8, 10];
+const V1 = [72, 72, 67, 72, 74, 76, 76, 72, 74], V1d = [1, 1, 1, 1, 1, 1, 1, 1, 4];
+const C1 = [79, 82, 81, 79, 78, 74, 78, 81, 79], C1d = [1, 1, 2, 1, 1, 1, 1, 1, 3];
+const VERSE = [
+  { t: 'מִי יְ-מַ-לֵּל גְּבוּ-רוֹת יִשְׂ-רָ-אֵל', n: V1, d: V1d, s: MAJ },
+  { t: 'אוֹ-תָן מִי יִמְ-נֶה?', n: [77, 76, 79, 76, 79], d: [1, 1, 2, 2, 4], s: MAJ },
+  { t: 'הֵן בְּ-כָל דּוֹר יָ-קוּם הַ-גִּי-בּוֹר', n: V1, d: V1d, s: MAJ },
+  { t: 'גּוֹ-אֵל הָ-עָם', n: [76, 72, 69, 72], d: [2, 2, 2, 6], s: MAJ },
+];
+const CHORUS = [
+  { t: 'שְׁמַע!', n: [79], d: [4], s: GMIN },
+  { t: 'בַּ-יָּ-מִים הָ-הֵם בַּ-זְּמַן הַ-זֶּה', n: C1, d: C1d, s: GMIN },
+  { t: 'מַ-כַּ-בִּי מוֹ-שִׁי-עַ וּ-פוֹ-דֶה', n: C1, d: C1d, s: GMIN },
+  { t: 'וּבְ-יָ-מֵי-נוּ כָּל עַם יִשְׂ-רָ-אֵל', n: [74, 79, 77, 75, 74, 72, 74, 75, 79], d: [1, 1, 1, 1, 1, 1, 1, 1, 4], s: CMIN },
+  { t: 'יִתְ-אַ-חֵד יָ-קוּם וְ-יִ-גָּ-אֵל', n: [75, 79, 77, 75, 74, 72, 74, 75, 72], d: [1, 1, 2, 1, 1, 1, 1, 1, 4], s: CMIN },
+];
+const SONG = [...VERSE, ...CHORUS, ...VERSE];
+const TRANSPOSE = -5;     // sing it in G
+const EIGHTH = 0.27;      // seconds
+
+function vowelOf(syl) {
+  // read the niqqud to pick a vowel shape for the singing voice and the mouth
+  const ch = [...syl];
+  let v = null;
+  for (let i = 0; i < ch.length; i++) {
+    const c = ch[i];
+    if (c === 'ַ' || c === 'ָ') v = 'a';
+    else if (c === 'ֶ' || c === 'ֵ') v = 'e';
+    else if (c === 'ִ') v = 'i';
+    else if (c === 'ֹ') v = 'o';
+    else if (c === 'ֻ') v = 'u';
+    else if (c === 'ּ' && ch[i - 1] === 'ו' && !/[ְ-ֻ]/.test(ch[i + 1] || '')) v = 'u';
+    if (v) break;
+  }
+  return v || 'e';
+}
+// split phrases into words and syllables
+SONG.forEach(p => {
+  p.words = p.t.split(' ').map(w => w.split('-'));
+  p.syl = [];
+  p.words.forEach((w, wi) => w.forEach((s, si) => p.syl.push({ s, wi, si, v: vowelOf(s) })));
+  if (p.syl.length !== p.n.length) console.warn('syllable mismatch', p.t);
+});
+
+function scaleShift(midi, steps, pcs) {
+  if (!steps) return midi;
+  const notes = [];
+  for (let m = 36; m <= 100; m++) if (pcs.includes(((m % 12) + 12) % 12)) notes.push(m);
+  let idx = notes.indexOf(midi);
+  if (idx < 0) return midi + (steps > 0 ? 4 : -3);
+  return notes[Math.max(0, Math.min(notes.length - 1, idx + steps))];
+}
+
+/* ---------- voices: each candle has its own singer ---------- */
+const FORMANTS = {
+  a: [800, 1150, 2900], e: [450, 1900, 2550], i: [300, 2300, 3000],
+  o: [470, 820, 2800], u: [330, 720, 2500],
+};
+// index 0..7 = left to right, 8 = shamash
+const VOICES = [
+  { name: 'בַּס עמוק', oct: -12, harm: 0, wave: 'sawtooth', vib: 4.5, vibAmt: 12, fs: .82, color: '#4f8df5', stripe: '#2c5fc4', vol: 1.0 },
+  { name: 'בריטון', oct: -12, harm: 2, wave: 'sawtooth', vib: 5, vibAmt: 14, fs: .9, color: '#2fb984', stripe: '#1c8a60', vol: .85 },
+  { name: 'אלט', oct: 0, harm: -2, wave: 'sawtooth', vib: 5.5, vibAmt: 16, fs: 1.05, color: '#ef6aa8', stripe: '#c2427f', vol: .7 },
+  { name: 'לָה-לָה-לָה', oct: 0, harm: 0, wave: 'triangle', vib: 6, vibAmt: 10, fs: 1.1, color: '#ff9f43', stripe: '#d9741a', vol: .95, stacc: true },
+  { name: 'טנור', oct: 0, harm: 0, wave: 'sawtooth', vib: 5.2, vibAmt: 18, fs: 1, color: '#a66cff', stripe: '#7b42d6', vol: .8 },
+  { name: 'סופרן אופרה', oct: 12, harm: 0, wave: 'sawtooth', vib: 6.2, vibAmt: 40, fs: 1.2, color: '#ff5e5e', stripe: '#cf3434', vol: .55 },
+  { name: 'מצייצת', oct: 12, harm: 2, wave: 'square', vib: 8, vibAmt: 22, fs: 1.35, color: '#3cc6e6', stripe: '#1d97b6', vol: .32 },
+  { name: 'רובוט', oct: 0, harm: 2, wave: 'square', vib: 0, vibAmt: 0, fs: 1, color: '#9aa4b8', stripe: '#6e7891', vol: .35, robot: true },
+  { name: 'השמש', oct: 0, harm: 0, wave: 'sawtooth', vib: 5, vibAmt: 15, fs: 1, color: '#f6f0de', stripe: '#d9c68f', vol: .9 },
+];
+
+/* ---------- audio ---------- */
+let ac = null, master = null;
+function ensureAudio() {
+  if (!ac) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ac = new AC();
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -18; comp.ratio.value = 4;
+    master = ac.createGain(); master.gain.value = 0.5;
+    // small room reverb
+    const conv = ac.createConvolver();
+    const len = ac.sampleRate * 1.4, buf = ac.createBuffer(2, len, ac.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    }
+    conv.buffer = buf;
+    const wet = ac.createGain(); wet.gain.value = 0.22;
+    master.connect(comp); master.connect(conv); conv.connect(wet); wet.connect(comp);
+    comp.connect(ac.destination);
+    VOICES.forEach((v, i) => {
+      v.out = ac.createGain();
+      v.out.gain.value = v.vol;
+      const pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
+      if (pan) { pan.pan.value = i === 8 ? 0 : (i - 3.5) / 4.5; v.out.connect(pan); pan.connect(master); }
+      else v.out.connect(master);
+    });
+    // let sound play even when an iPhone is on silent
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  }
+  if (ac.state !== 'running') ac.resume();
+}
+
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+
+function sing(vi, midi, vowel, t, dur) {
+  const v = VOICES[vi];
+  const f = mtof(midi);
+  const g = ac.createGain();
+  const len = v.stacc ? Math.min(dur, EIGHTH * 0.55) : dur * 0.94;
+  const atk = v.robot ? 0.01 : 0.04;
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.5, t + atk);
+  g.gain.setValueAtTime(0.5, t + Math.max(atk, len - 0.06));
+  g.gain.linearRampToValueAtTime(0, t + len);
+  const oscs = [];
+  const detunes = v.robot ? [0] : [-6, 6];
+  detunes.forEach(dt => {
+    const o = ac.createOscillator();
+    o.type = v.wave; o.frequency.value = f; o.detune.value = dt;
+    oscs.push(o);
+  });
+  if (v.vibAmt) {
+    const lfo = ac.createOscillator(), lg = ac.createGain();
+    lfo.frequency.value = v.vib;
+    lg.gain.setValueAtTime(0, t);
+    lg.gain.linearRampToValueAtTime(v.vibAmt, t + Math.min(0.35, len * 0.6));
+    lfo.connect(lg);
+    oscs.forEach(o => lg.connect(o.detune));
+    lfo.start(t); lfo.stop(t + len + 0.05);
+  }
+  // vowel formants
+  const fm = FORMANTS[vowel] || FORMANTS.a;
+  const sum = ac.createGain(); sum.gain.value = 1;
+  fm.forEach((ff, k) => {
+    const bp = ac.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = ff * v.fs; bp.Q.value = k === 0 ? 6 : 9;
+    const bg = ac.createGain(); bg.gain.value = [1.6, 1.0, 0.5][k];
+    oscs.forEach(o => o.connect(bp));
+    bp.connect(bg); bg.connect(sum);
+  });
+  // a little body under the formants
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = f * 2.2;
+  const lg2 = ac.createGain(); lg2.gain.value = 0.25;
+  oscs.forEach(o => o.connect(lp)); lp.connect(lg2); lg2.connect(sum);
+  sum.connect(g); g.connect(v.out);
+  oscs.forEach(o => { o.start(t); o.stop(t + len + 0.05); });
+  return len;
+}
+
+function sfx(type) {
+  ensureAudio();
+  const t = ac.currentTime;
+  if (type === 'light') {
+    // match strike: short noise burst
+    const len = 0.25, buf = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+    const src = ac.createBufferSource(); src.buffer = buf;
+    const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
+    const g = ac.createGain(); g.gain.value = 0.35;
+    src.connect(hp); hp.connect(g); g.connect(master); src.start(t);
+  } else if (type === 'blow') {
+    const len = 0.6, buf = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / d.length);
+    const src = ac.createBufferSource(); src.buffer = buf;
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+    const g = ac.createGain(); g.gain.value = 0.5;
+    src.connect(lp); lp.connect(g); g.connect(master); src.start(t);
+  }
+}
+
+/* ---------- transport: one shared song, candles join on the next note ---------- */
+const singing = new Set();    // voice indexes that are singing
+let playing = false, pos = 0, nextTime = 0, timer = null;
+const events = [];            // {t, end, phrase, syl, vowel, voices:Set}
+
+function flatNotes() {
+  const out = [];
+  SONG.forEach((p, pi) => p.n.forEach((m, si) => out.push({ pi, si, m, d: p.d[si] })));
+  out.push({ rest: true, d: 4 });
+  return out;
+}
+const NOTES = flatNotes();
+
+function start() {
+  if (playing) return;
+  ensureAudio();
+  playing = true; pos = 0;
+  nextTime = ac.currentTime + 0.12;
+  timer = setInterval(schedule, 25);
+  schedule();
+}
+function stop() {
+  playing = false;
+  clearInterval(timer); timer = null;
+  events.length = 0;
+  setTimeout(() => { if (!playing) showLyrics(-1); }, 400);
+}
+
+function schedule() {
+  while (nextTime < ac.currentTime + 0.18) {
+    if (!singing.size) { stop(); return; }
+    const n = NOTES[pos];
+    const dur = n.d * EIGHTH;
+    if (!n.rest) {
+      const p = SONG[n.pi], syl = p.syl[n.si];
+      const voices = new Set(singing);
+      let len = dur;
+      voices.forEach(vi => {
+        const v = VOICES[vi];
+        const midi = scaleShift(n.m + TRANSPOSE, v.harm, p.s.map(x => (x + TRANSPOSE + 120) % 12)) + v.oct;
+        len = sing(vi, midi, syl.v, nextTime, dur);
+      });
+      events.push({ t: nextTime, end: nextTime + dur * 0.94, stacEnd: nextTime + Math.min(dur, EIGHTH * 0.55), pi: n.pi, si: n.si, v: syl.v, voices, noted: false });
+    }
+    nextTime += dur;
+    pos = (pos + 1) % NOTES.length;
+  }
+}
+
+/* ---------- drawing the menorah ---------- */
+const defs = el('defs', {}, svg);
+defs.innerHTML = `
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#fff1b8"/><stop offset=".35" stop-color="#f6c453"/>
+    <stop offset=".7" stop-color="#c98b1f"/><stop offset="1" stop-color="#f3d27a"/>
+  </linearGradient>
+  <radialGradient id="flameG" cx=".5" cy=".75" r=".7">
+    <stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#fff4a8"/>
+    <stop offset=".6" stop-color="#ffb020"/><stop offset="1" stop-color="#ff5a00"/>
+  </radialGradient>
+  <radialGradient id="glowG">
+    <stop offset="0" stop-color="#ffd37a" stop-opacity=".55"/><stop offset="1" stop-color="#ffd37a" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="shine" x1="0" x2="1">
+    <stop offset="0" stop-color="#fff" stop-opacity=".0"/><stop offset=".25" stop-color="#fff" stop-opacity=".35"/>
+    <stop offset=".45" stop-color="#fff" stop-opacity="0"/>
+  </linearGradient>`;
+
+const CX = 450, CUPY = 470, GAP = 98;
+const glowLayer = el('g', {}, svg);
+const metal = el('g', { fill: 'none', stroke: 'url(#gold)', 'stroke-width': 13, 'stroke-linecap': 'round' }, svg);
+// arms
+for (let k = 1; k <= 4; k++) {
+  const r = k * GAP;
+  el('path', { d: `M ${CX - r} ${CUPY} A ${r} ${r * 0.75} 0 0 0 ${CX + r} ${CUPY}` }, metal);
+}
+// stem and base
+el('rect', { x: CX - 9, y: CUPY - 100, width: 18, height: 790 - (CUPY - 100), rx: 9, fill: 'url(#gold)', stroke: 'none' }, svg);
+el('path', { d: `M ${CX - 120} 790 Q ${CX} 730 ${CX + 120} 790 Z`, fill: 'url(#gold)', stroke: 'none' }, svg);
+el('rect', { x: CX - 140, y: 786, width: 280, height: 18, rx: 9, fill: 'url(#gold)' }, svg);
+// decorative knobs on the stem
+[1, 2, 3, 4].forEach(k => el('ellipse', { cx: CX, cy: CUPY + k * GAP * 0.75, rx: 17, ry: 10, fill: 'url(#gold)' }, svg));
+
+const notesLayer = el('g', {}, svg);
+const candles = [];
+
+function candleX(i) {
+  if (i === 8) return CX;
+  const k = i < 4 ? 4 - i : i - 3;           // arm number
+  return i < 4 ? CX - k * GAP : CX + k * GAP;
+}
+
+for (let i = 0; i < 9; i++) {
+  const v = VOICES[i];
+  const isSh = i === 8;
+  const x = candleX(i);
+  const cupY = isSh ? CUPY - 100 : CUPY;
+  const h = isSh ? 170 : 150, w = isSh ? 62 : 56;
+  const top = cupY - h;
+  const g = el('g', { class: 'candle-wrap' }, svg);
+
+  // glow behind
+  const glow = el('circle', { cx: x, cy: top - 40, r: 120, fill: 'url(#glowG)', class: 'glow', opacity: 0 }, glowLayer);
+
+  // cup
+  el('path', { d: `M ${x - 38} ${cupY - 14} L ${x + 38} ${cupY - 14} L ${x + 26} ${cupY + 10} L ${x - 26} ${cupY + 10} Z`, fill: 'url(#gold)' }, g);
+
+  const body = el('g', { class: 'candle-g' }, g);
+  const clip = el('clipPath', { id: 'cl' + i }, defs);
+  el('rect', { x: x - w / 2, y: top, width: w, height: h - 12, rx: 14 }, clip);
+  el('rect', { x: x - w / 2, y: top, width: w, height: h - 12, rx: 14, fill: v.color }, body);
+  const stripes = el('g', { 'clip-path': `url(#cl${i})`, opacity: .55 }, body);
+  for (let s = -2; s < 8; s++) {
+    el('path', { d: `M ${x - w} ${top + s * 34} l ${w * 2} 40 l 0 12 l ${-w * 2} -40 Z`, fill: v.stripe }, stripes);
+  }
+  el('rect', { x: x - w / 2, y: top, width: w, height: h - 12, rx: 14, fill: 'url(#shine)' }, body);
+  // wax drip
+  el('path', { d: `M ${x - w / 2 + 4} ${top + 8} q 6 18 12 4 q 4 24 10 2 q 6 14 12 -2 q 5 10 ${w / 2 - 14} -4 L ${x + w / 2 - 4} ${top + 2} Z`, fill: '#fff', opacity: .35 }, body);
+
+  // face
+  const fy = top + 48;
+  const face = el('g', {}, body);
+  const eyes = [];
+  [-11, 11].forEach(dx => {
+    const eg = el('g', {}, face);
+    el('ellipse', { cx: x + dx, cy: fy, rx: 8, ry: 9.5, fill: '#fff' }, eg);
+    const pupil = el('circle', { cx: x + dx, cy: fy + 1.5, r: 4.6, fill: '#1b1530' }, eg);
+    el('circle', { cx: x + dx + 1.8, cy: fy - 1, r: 1.6, fill: '#fff' }, eg);
+    const lid = el('rect', { x: x + dx - 9, y: fy - 11, width: 18, height: 0, fill: v.color }, eg);
+    eyes.push({ pupil, lid, dx });
+  });
+  el('ellipse', { cx: x - 19, cy: fy + 17, rx: 6, ry: 3.6, fill: '#ff6f91', opacity: .55 }, face);
+  el('ellipse', { cx: x + 19, cy: fy + 17, rx: 6, ry: 3.6, fill: '#ff6f91', opacity: .55 }, face);
+  const smile = el('path', { d: `M ${x - 8} ${fy + 20} Q ${x} ${fy + 28} ${x + 8} ${fy + 20}`, stroke: '#3a1d2b', 'stroke-width': 3, fill: 'none', 'stroke-linecap': 'round' }, face);
+  const mouth = el('g', { opacity: 0 }, face);
+  const mouthO = el('ellipse', { cx: x, cy: fy + 24, rx: 8, ry: 6, fill: '#4a1525' }, mouth);
+  const tongue = el('ellipse', { cx: x, cy: fy + 28, rx: 5, ry: 2.5, fill: '#ff7a8a' }, mouth);
+  if (isSh) {
+    // the shamash wears a little conductor's bow tie
+    el('path', { d: `M ${x} ${fy + 50} l -14 -8 v 16 Z M ${x} ${fy + 50} l 14 -8 v 16 Z`, fill: '#c0283d' }, body);
+    el('circle', { cx: x, cy: fy + 50, r: 4, fill: '#8f1a2b' }, body);
+  }
+
+  // wick + flame
+  el('path', { d: `M ${x} ${top} q 2 -8 -1 -16`, stroke: '#2a2a2a', 'stroke-width': 3, fill: 'none' }, g);
+  const fire = el('g', { class: 'fire', opacity: 0 }, g);
+  el('path', { class: 'flame' + (i % 2 ? ' alt' : ''), fill: 'url(#flameG)',
+    d: `M ${x} ${top - 72} C ${x + 6} ${top - 50} ${x + 20} ${top - 38} ${x + 18} ${top - 22} C ${x + 16} ${top - 6} ${x - 16} ${top - 6} ${x - 18} ${top - 22} C ${x - 20} ${top - 38} ${x - 4} ${top - 50} ${x} ${top - 72} Z` }, fire);
+  el('ellipse', { cx: x, cy: top - 20, rx: 6, ry: 9, fill: '#7fc8ff', opacity: .6 }, fire);
+
+  // big invisible tap target: the whole column
+  const hit = el('rect', { class: 'hit', x: x - (isSh ? 49 : 49), y: top - 110, width: 98, height: cupY - top + 130 }, svg);
+  hit.addEventListener('pointerdown', e => { e.preventDefault(); tapCandle(i); });
+
+  candles.push({ i, x, top, fy, glow, fire, body, smile, mouth, mouthO, tongue, eyes, lit: false, open: 0, nextBlink: performance.now() + 1000 + Math.random() * 4000, blinkT: 0 });
+}
+// hit targets on top of everything
+svg.querySelectorAll('.hit').forEach(h => svg.appendChild(h));
+
+/* ---------- interactions ---------- */
+const toastEl = document.getElementById('toast');
+let toastT = 0;
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => toastEl.classList.remove('show'), 1300);
+}
+const hint = document.getElementById('hint');
+
+function setLit(c, on) {
+  c.lit = on;
+  c.fire.setAttribute('opacity', on ? 1 : 0);
+  c.glow.setAttribute('opacity', on ? 1 : 0);
+  if (!on) {
+    const s = el('circle', { cx: c.x, cy: c.top - 20, r: 10, class: 'smoke' }, notesLayer);
+    setTimeout(() => s.remove(), 1500);
+  }
+}
+
+function startSinging(i, quiet) {
+  const c = candles[i];
+  if (!c.lit) { setLit(c, true); if (!quiet) sfx('light'); }
+  singing.add(i);
+  if (!quiet) toast('🎤 ' + VOICES[i].name);
+  start();
+}
+function stopSinging(i) { singing.delete(i); }
+
+function tapCandle(i) {
+  ensureAudio();
+  hint.style.opacity = 0;
+  if (i === 8) { conduct(); return; }
+  if (singing.has(i)) { stopSinging(i); toast('🤐 ' + VOICES[i].name + ' נח'); }
+  else startSinging(i);
+}
+
+let lighting = [];
+function conduct() {
+  const allOn = [...Array(9).keys()].every(k => singing.has(k));
+  lighting.forEach(clearTimeout); lighting = [];
+  if (allOn) { singing.clear(); toast('🤫 כולם נחים'); return; }
+  startSinging(8, true);
+  sfx('light');
+  toast('🎶 כולם שרים יחד!');
+  // the shamash lights the candles from right to left, like on Hanukkah
+  const order = [7, 6, 5, 4, 3, 2, 1, 0];
+  order.forEach((k, n) => lighting.push(setTimeout(() => startSinging(k, true), 90 * (n + 1))));
+}
+
+document.getElementById('allBtn').addEventListener('click', () => { ensureAudio(); hint.style.opacity = 0; const all = [...Array(9).keys()].every(k => singing.has(k)); if (!all) conduct(); });
+document.getElementById('hushBtn').addEventListener('click', () => { lighting.forEach(clearTimeout); singing.clear(); });
+document.getElementById('blowBtn').addEventListener('click', () => {
+  lighting.forEach(clearTimeout);
+  singing.clear();
+  if (candles.some(c => c.lit)) sfx('blow');
+  candles.forEach((c, n) => { if (c.lit) setTimeout(() => setLit(c, false), n * 40); });
+});
+
+/* ---------- lyrics ---------- */
+const lyricsEl = document.getElementById('lyrics');
+let shownPhrase = -2, shownSyl = -1, sylEls = [];
+function showLyrics(pi, si) {
+  if (pi !== shownPhrase) {
+    shownPhrase = pi;
+    lyricsEl.innerHTML = '';
+    sylEls = [];
+    if (pi >= 0) {
+      SONG[pi].words.forEach((w, wi) => {
+        const word = document.createElement('span');
+        w.forEach(s => {
+          const sp = document.createElement('span');
+          sp.className = 's'; sp.textContent = s;
+          word.appendChild(sp); sylEls.push(sp);
+        });
+        lyricsEl.appendChild(word);
+        if (wi < SONG[pi].words.length - 1) lyricsEl.appendChild(document.createTextNode(' '));
+      });
+    } else {
+      lyricsEl.innerHTML = '<span style="opacity:.55">♪ מִי יְמַלֵּל גְּבוּרוֹת יִשְׂרָאֵל ♪</span>';
+    }
+    shownSyl = -1;
+  }
+  if (pi >= 0 && si !== shownSyl) {
+    shownSyl = si;
+    sylEls.forEach((e, k) => { e.classList.toggle('on', k === si); e.classList.toggle('done', k < si); });
+  }
+}
+showLyrics(-1);
+
+/* ---------- animation loop ---------- */
+const MOUTH = { a: [10, 11], e: [12, 6], i: [12, 4], o: [8, 9], u: [6, 7] };
+function spawnNote(c) {
+  const t = el('text', { x: c.x + (Math.random() * 30 - 15), y: c.top - 60, class: 'note' }, notesLayer);
+  t.textContent = Math.random() < .5 ? '♪' : '♫';
+  t.style.setProperty('--dx', (Math.random() * 80 - 40) + 'px');
+  t.style.setProperty('--rot', (Math.random() * 60 - 30) + 'deg');
+  t.style.fill = VOICES[c.i].color;
+  setTimeout(() => t.remove(), 1700);
+}
+
+function frame(now) {
+  const at = ac ? ac.currentTime : 0;
+  // drop finished events
+  while (events.length && events[0].end < at - 0.05 && events.length > 1 && events[1].t <= at) events.shift();
+  let cur = null;
+  for (const ev of events) if (ev.t <= at && at < ev.t + 10) cur = ev; else if (ev.t > at) break;
+  if (cur && at > cur.end + 0.3) cur = null;
+  if (cur) {
+    showLyrics(cur.pi, cur.si);
+    if (!cur.noted) {
+      cur.noted = true;
+      cur.voices.forEach(vi => {
+        const c = candles[vi];
+        c.body.classList.add('bop');
+        setTimeout(() => c.body.classList.remove('bop'), 110);
+        if (Math.random() < (cur.voices.size > 4 ? .18 : .45)) spawnNote(c);
+      });
+    }
+  }
+  candles.forEach(c => {
+    const active = cur && cur.voices.has(c.i) && at < (VOICES[c.i].stacc ? cur.stacEnd : cur.end);
+    const target = active ? 1 : 0;
+    c.open += (target - c.open) * (target ? 0.5 : 0.25);
+    const showMouth = c.open > 0.05;
+    c.mouth.setAttribute('opacity', showMouth ? 1 : 0);
+    c.smile.setAttribute('opacity', showMouth ? 0 : 1);
+    if (showMouth) {
+      const [rx, ry] = MOUTH[(cur && cur.v) || 'a'];
+      c.mouthO.setAttribute('rx', (4 + rx * c.open).toFixed(1));
+      c.mouthO.setAttribute('ry', (2 + ry * c.open).toFixed(1));
+      c.mouthO.setAttribute('cy', (c.fy + 22 + ry * c.open * 0.4).toFixed(1));
+      c.tongue.setAttribute('cy', (c.fy + 22 + ry * c.open * 1.1).toFixed(1));
+      c.tongue.setAttribute('rx', (2 + rx * 0.4 * c.open).toFixed(1));
+    }
+    // blinking; singers close their eyes on long notes
+    let lid = 0;
+    if (now > c.nextBlink) { c.blinkT = now; c.nextBlink = now + 2000 + Math.random() * 4000; }
+    const bt = now - c.blinkT;
+    if (bt < 160) lid = 1 - Math.abs(bt - 80) / 80;
+    if (active && cur.end - cur.t > EIGHTH * 3 && VOICES[c.i].vibAmt > 20) lid = Math.max(lid, 0.75);
+    // pupils look toward the shamash when it conducts
+    const look = singing.has(8) && c.i !== 8 ? Math.sign(CX - c.x) * 2 : 0;
+    c.eyes.forEach(e => {
+      e.lid.setAttribute('height', (21 * lid).toFixed(1));
+      e.pupil.setAttribute('cx', (c.x + e.dx + look).toFixed(1));
+    });
+  });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// pause sound when the page is hidden
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && ac) ac.suspend();
+  else if (!document.hidden && ac && playing) { ac.resume(); nextTime = Math.max(nextTime, ac.currentTime + 0.1); }
+});
+})();
+</script>
+</body>
+</html>
