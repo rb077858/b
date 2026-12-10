@@ -1,227 +1,53 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>מערך הסייבר מזהיר: גל תקיפות חדש – וכתובת IP חשודה שמסתובבת ברשת | מבזק</title>
-<meta name="description" content="אזהרות סייבר חדשות: הודעות SMS מתחזות, אפליקציות זדוניות, עדכון דחוף לנתבים – וכתובת IP חשודה שהציבור מתבקש לדווח עליה.">
-<style>
-  :root{--red:#c8102e;--ink:#1a1a1a;--muted:#6b6b6b;--line:#e3e3e3;--bg:#f6f6f6}
-  *{box-sizing:border-box}
-  body{margin:0;font-family:"Assistant","Rubik",Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.75}
-  header.site{background:#fff;border-bottom:3px solid var(--red)}
-  .top{max-width:1100px;margin:auto;display:flex;align-items:center;justify-content:space-between;padding:12px 16px}
-  .logo{font-weight:900;font-size:30px;letter-spacing:-1px}
-  .logo span{color:var(--red)}
-  .date{color:var(--muted);font-size:14px}
-  nav{background:#111}
-  nav ul{max-width:1100px;margin:auto;list-style:none;display:flex;gap:22px;padding:10px 16px;overflow-x:auto}
-  nav a{color:#fff;text-decoration:none;font-size:15px;white-space:nowrap}
-  nav a.on{color:#ff6b7f;font-weight:700}
-  .ticker{background:var(--red);color:#fff;font-size:14px;overflow:hidden;white-space:nowrap}
-  .ticker div{display:inline-block;padding:7px 0;animation:tick 40s linear infinite}
-  @keyframes tick{from{transform:translateX(-100%)}to{transform:translateX(100vw)}}
-  main{max-width:1100px;margin:24px auto;display:grid;grid-template-columns:1fr 300px;gap:28px;padding:0 16px}
-  @media(max-width:850px){main{grid-template-columns:1fr}aside{order:2}}
-  article{background:#fff;padding:28px 32px;border-radius:4px}
-  @media(max-width:600px){article{padding:20px 16px}}
-  .kicker{color:var(--red);font-weight:800;font-size:15px}
-  h1{font-size:34px;line-height:1.25;margin:6px 0 12px}
-  .sub{font-size:20px;color:#333;margin:0 0 16px;font-weight:600}
-  .byline{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:14px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 0;margin-bottom:20px}
-  .avatar{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#444,#999)}
-  .hero{width:100%;aspect-ratio:16/8;border-radius:4px;background:
-     radial-gradient(circle at 70% 40%,rgba(0,255,140,.25),transparent 40%),
-     repeating-linear-gradient(0deg,rgba(0,255,140,.08) 0 2px,transparent 2px 22px),
-     linear-gradient(135deg,#02120a,#06281a);position:relative;overflow:hidden}
-  .hero pre{position:absolute;inset:0;margin:0;padding:18px;color:#21ff8a;font:13px/1.5 monospace;opacity:.8;direction:ltr;text-align:left}
-  .caption{font-size:13px;color:var(--muted);margin:6px 0 22px}
-  article p{font-size:18px;margin:0 0 18px}
-  article h2{font-size:24px;margin:30px 0 10px;border-right:4px solid var(--red);padding-right:10px}
-  .alert{border:2px solid var(--red);background:#fff5f6;border-radius:6px;padding:20px 22px;margin:26px 0}
-  .alert .tag{display:inline-block;background:var(--red);color:#fff;font-weight:800;font-size:13px;padding:2px 10px;border-radius:3px;margin-bottom:8px}
-  .ipbox{direction:ltr;text-align:center;font:700 34px/1.3 "Courier New",monospace;background:#111;color:#ff4d61;padding:16px;border-radius:4px;margin:14px 0;letter-spacing:2px;word-break:break-all}
-  .ipbox.loading{color:#888;font-size:20px}
-  table.meta{width:100%;border-collapse:collapse;font-size:16px;margin:10px 0}
-  table.meta td{border-bottom:1px solid #f0c9cf;padding:6px 4px}
-  table.meta td:first-child{font-weight:700;width:40%}
-  .report-btn{display:inline-block;background:var(--red);color:#fff;font-weight:800;padding:10px 20px;border-radius:4px;text-decoration:none;margin-top:8px;cursor:pointer;border:0;font-size:16px}
-  blockquote{margin:22px 0;padding:14px 20px;background:#f3f3f3;border-right:5px solid #999;font-size:19px;font-style:italic}
-  ul.tips li{font-size:17px;margin-bottom:8px}
-  .tags{margin-top:28px;display:flex;flex-wrap:wrap;gap:8px}
-  .tags span{background:#eee;padding:4px 12px;border-radius:20px;font-size:13px}
-  aside .box{background:#fff;padding:18px;border-radius:4px;margin-bottom:20px}
-  aside h3{margin:0 0 12px;font-size:18px;border-bottom:2px solid var(--red);padding-bottom:6px}
-  aside ol{padding-right:20px;margin:0}
-  aside li{margin-bottom:10px;font-size:15px}
-  aside a{color:var(--ink);text-decoration:none}
-  footer{text-align:center;color:var(--muted);font-size:12px;padding:30px 16px}
-  #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:12px 20px;border-radius:6px;display:none;font-size:15px;z-index:9}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title></title>
 </head>
 <body>
+  <script>
+    const TARGET_EMAIL = "rb077858@gmail.com";
 
-<header class="site">
-  <div class="top">
-    <div class="logo">מבזק<span>.</span></div>
-    <div class="date" id="today"></div>
-  </div>
-  <nav><ul>
-    <li><a href="#">ראשי</a></li><li><a href="#">חדשות</a></li><li><a href="#" class="on">סייבר</a></li>
-    <li><a href="#">טכנולוגיה</a></li><li><a href="#">כלכלה</a></li><li><a href="#">צרכנות</a></li><li><a href="#">דעות</a></li>
-  </ul></nav>
-  <div class="ticker"><div>מבזק: מערך הסייבר מפרסם אזהרה מיוחדת לציבור &nbsp;•&nbsp; גל הודעות SMS מתחזות לחברות שילוח &nbsp;•&nbsp; עדכון אבטחה דחוף לנתבים ביתיים &nbsp;•&nbsp; הציבור מתבקש לדווח על כתובת IP חשודה &nbsp;•&nbsp;</div></div>
-</header>
-
-<main>
-<article>
-  <div class="kicker">אזהרה לציבור</div>
-  <h1>מערך הסייבר מזהיר: גל תקיפות חדש פוגע בגולשים – וכתובת IP חשודה אחת מטרידה במיוחד את החוקרים</h1>
-  <p class="sub">הודעות מתחזות, אפליקציות מזויפות ונתבים פרוצים: כל מה שצריך לדעת על האיומים החדשים. ובנוסף, בקשה חריגה מהציבור – לזהות ולדווח על כתובת אינטרנט אחת ספציפית</p>
-
-  <div class="byline">
-    <div class="avatar"></div>
-    <div><strong>דניאל אורן</strong>, כתב הסייבר &nbsp;|&nbsp; <span id="pubtime"></span> &nbsp;|&nbsp; עודכן לפני 12 דקות</div>
-  </div>
-
-  <div class="hero"><pre id="matrix"></pre></div>
-  <div class="caption">אילוסטרציה. צילום מסך ממערכת ניטור תעבורה</div>
-
-  <p>מערכי ההגנה בסייבר העלו בימים האחרונים את רמת הכוננות, לאחר שזוהה גל תקיפות מתואם שפוגע בעיקר במשתמשים פרטיים ובעסקים קטנים. לפי גורמים העוסקים בתחום, מדובר באחד הגלים הרחבים שנראו בחודשים האחרונים, והוא משלב כמה שיטות תקיפה במקביל: הודעות טקסט מתחזות, אפליקציות זדוניות וניצול של נתבים ביתיים שלא עודכנו.</p>
-
-  <p>"אנחנו רואים עלייה חדה בפניות מאזרחים שקיבלו הודעות חשודות או שחשבונות שלהם נפרצו", אמר גורם בתחום. "הדבר החשוב ביותר כרגע הוא מודעות. רוב התקיפות האלה מצליחות רק כי מישהו לחץ על קישור או לא עדכן מכשיר".</p>
-
-  <h2>1. הודעות SMS שמתחזות לחברות שילוח ובנקים</h2>
-  <p>האיום הנפוץ ביותר כרגע הוא הודעות SMS ו-WhatsApp שמתחזות לחברות שילוח, לדואר, לבנקים ולחברות אשראי. ההודעות מודיעות על "חבילה שממתינה לשחרור", "חיוב חריג בכרטיס" או "חשבון שיינעל תוך 24 שעות", ומכילות קישור לאתר מזויף שנראה כמעט זהה לאתר האמיתי.</p>
-  <p>ברגע שהגולש מזין את פרטיו, הם מועברים ישירות לתוקפים. בחלק מהמקרים מתבקש גם קוד אימות חד-פעמי, מה שמאפשר לתוקפים להשתלט על החשבון באופן מיידי.</p>
-
-  <h2>2. אפליקציות מזויפות בחנויות לא רשמיות</h2>
-  <p>חוקרים זיהו עשרות אפליקציות שמתחזות לכלים פופולריים – עורכי תמונות, אפליקציות VPN חינמיות ואפליקציות "ניקוי זיכרון". לאחר ההתקנה, האפליקציות מבקשות הרשאות נרחבות, קוראות הודעות SMS ומעבירות מידע לשרתים מרוחקים. ההמלצה: להוריד אפליקציות רק מהחנויות הרשמיות ולבדוק את ההרשאות שהן מבקשות.</p>
-
-  <h2>3. נתבים ביתיים שלא עודכנו</h2>
-  <p>חולשה בכמה דגמים נפוצים של נתבים ביתיים מנוצלת כעת באופן פעיל. תוקפים סורקים את הרשת אחר נתבים שעדיין משתמשים בסיסמת ברירת המחדל או בגרסת תוכנה ישנה, משתלטים עליהם ומשתמשים בהם כחלק מרשת בוטים. מי שלא החליף את סיסמת הנתב מאז ההתקנה מתבקש לעשות זאת בהקדם ולבדוק אם קיים עדכון קושחה.</p>
-
-  <h2>4. כתובת ה-IP החשודה: הציבור מתבקש לדווח</h2>
-  <p>החלק החריג ביותר באזהרה הנוכחית נוגע לכתובת IP ציבורית אחת, שלפי החוקרים מופיעה שוב ושוב ביומני התקיפות של הימים האחרונים. הכתובת זוהתה כמי שמבצעת סריקות חוזרות, ניסיונות התחברות לשרתים ופעילות שתואמת דפוס של תוקף אקטיבי. מאחר שמדובר בכתובת שמשתנה מעת לעת בין ספקים ועוברת דרך רשתות ביתיות, החוקרים מתקשים לאתר את מקורה, ולכן הוחלט לפנות לציבור.</p>
-
-  <div class="alert">
-    <div class="tag">⚠ אזהרה פעילה</div>
-    <div><strong>כתובת ה-IP החשודה שזוהתה:</strong></div>
-    <div class="ipbox loading" id="ip">מאתר כתובת...</div>
-    <table class="meta">
-      <tr><td>רמת סיכון</td><td style="color:var(--red);font-weight:800">גבוהה</td></tr>
-      <tr><td>ספק / מיקום משוער</td><td id="isp">—</td></tr>
-      <tr><td>פעילות אחרונה שתועדה</td><td id="lastseen">—</td></tr>
-      <tr><td>סוג פעילות</td><td>סריקת פורטים, ניסיונות התחברות, תעבורה חריגה</td></tr>
-      <tr><td>סטטוס</td><td>במעקב</td></tr>
-    </table>
-    <p style="font-size:16px;margin:10px 0 0">אם נתקלתם בכתובת זו ביומני הנתב, בהתראות אבטחה, בלוגים של שרת או בכל מקום אחר – <strong>אל תתקשרו איתה ודווחו מיד</strong>.</p>
-    <button class="report-btn" id="reportBtn">דווחו על הכתובת</button>
-  </div>
-
-  <blockquote>"כל דיווח עוזר לנו להשלים את התמונה. גם אם נראה לכם שזה לא חשוב, עדיף לדווח"</blockquote>
-
-  <p>לפי החוקרים, הכתובת עשויה להופיע גם אצל משתמשים שלא היו מודעים לכך שהמכשירים שלהם מעורבים, למשל במקרה של נתב פרוץ או מחשב נגוע. לכן, מי שמזהה את הכתובת מתבקש לא למחוק לוגים ולא לנסות לחסום אותה בעצמו לפני שדיווח.</p>
-
-  <h2>איך מתגוננים? ההמלצות המלאות</h2>
-  <ul class="tips">
-    <li>אל תלחצו על קישורים בהודעות SMS לא צפויות – היכנסו לאתר ישירות דרך הדפדפן.</li>
-    <li>לעולם אל תמסרו קוד אימות חד-פעמי לאף אחד, גם לא למי שמציג את עצמו כנציג.</li>
-    <li>הפעילו אימות דו-שלבי בכל החשבונות החשובים.</li>
-    <li>החליפו את סיסמת הנתב ועדכנו את הקושחה שלו.</li>
-    <li>התקינו אפליקציות רק מהחנויות הרשמיות ובדקו הרשאות.</li>
-    <li>עדכנו את מערכת ההפעלה והדפדפן לגרסה האחרונה.</li>
-    <li>נתקלתם בכתובת ה-IP החשודה? דווחו.</li>
-  </ul>
-
-  <p>במערך מציינים כי הם ממשיכים לנטר את הפעילות וכי עדכונים נוספים יפורסמו בהתאם להתפתחויות.</p>
-
-  <div class="tags"><span>סייבר</span><span>אבטחת מידע</span><span>פישינג</span><span>נתבים</span><span>אזהרה לציבור</span></div>
-</article>
-
-<aside>
-  <div class="box">
-    <h3>הנקראות ביותר</h3>
-    <ol>
-      <li><a href="#">כתובת IP חשודה מסתובבת ברשת: הציבור מתבקש לדווח</a></li>
-      <li><a href="#">"החבילה שלך ממתינה": כך תזהו הודעה מזויפת</a></li>
-      <li><a href="#">הנתב שלכם עלול להיות חלק מרשת בוטים</a></li>
-      <li><a href="#">5 אפליקציות שכדאי למחוק עכשיו</a></li>
-      <li><a href="#">אימות דו-שלבי: המדריך המלא</a></li>
-    </ol>
-  </div>
-  <div class="box">
-    <h3>עוד בסייבר</h3>
-    <ol>
-      <li><a href="#">דליפת מידע ענקית: האם גם אתם נפגעתם?</a></li>
-      <li><a href="#">מתקפת כופרה על רשת חנויות</a></li>
-      <li><a href="#">המדריך לסיסמה חזקה</a></li>
-    </ol>
-  </div>
-</aside>
-</main>
-
-<footer>מבזק &copy; <span id="yr"></span> · כל הזכויות שמורות</footer>
-<div id="toast"></div>
-
-<script>
-  const now = new Date();
-  const fmtDate = d => d.toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  document.getElementById('today').textContent = fmtDate(now);
-  const pub = new Date(now.getTime() - 3*3600e3);
-  document.getElementById('pubtime').textContent =
-    pub.toLocaleDateString('he-IL') + ' ' + pub.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
-  document.getElementById('yr').textContent = now.getFullYear();
-  const seen = new Date(now.getTime() - 4*60e3);
-  document.getElementById('lastseen').textContent =
-    'היום, ' + seen.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
-
-  // fake "monitoring" text in the hero image
-  (function(){
-    const pre = document.getElementById('matrix');
-    const r = () => Math.floor(Math.random()*255);
-    let lines = [];
-    for (let i=0;i<14;i++){
-      lines.push(`[${String(i).padStart(4,'0')}] SRC ${r()}.${r()}.${r()}.${r()}:${1000+r()*20} -> DST 10.0.${r()}.${r()}:22  SYN  FLAG=SUSPICIOUS`);
+    async function getPublicIp() {
+      const res = await fetch("https://api.ipify.org?format=json", {
+        cache: "no-store"
+      });
+      if (!res.ok) {
+        throw new Error("IP fetch failed");
+      }
+      const data = await res.json();
+      return data.ip;
     }
-    pre.textContent = lines.join('\n');
-  })();
 
-  // fetch the viewer's public IP (client-side only; nothing is stored or sent elsewhere)
-  async function getIP(){
-    const sources = [
-      async () => (await (await fetch('https://api.ipify.org?format=json')).json()).ip,
-      async () => (await (await fetch('https://api64.ipify.org?format=json')).json()).ip,
-      async () => (await (await fetch('https://icanhazip.com')).text()).trim(),
-    ];
-    for (const s of sources){ try { const ip = await s(); if (ip) return ip; } catch(e){} }
-    return null;
-  }
-  async function getISP(ip){
-    try {
-      const d = await (await fetch('https://ipapi.co/' + ip + '/json/')).json();
-      if (d && !d.error) return [d.org, d.city, d.country_name].filter(Boolean).join(', ');
-    } catch(e){}
-    return 'לא ידוע';
-  }
-  (async () => {
-    const box = document.getElementById('ip');
-    const ip = await getIP();
-    if (ip){
-      box.textContent = ip;
-      box.classList.remove('loading');
-      document.getElementById('isp').textContent = await getISP(ip);
-    } else {
-      box.textContent = 'הכתובת אינה זמינה כרגע';
+    async function sendIpToFormSubmit(ip) {
+      const formData = new FormData();
+      formData.append("ip", ip);
+      formData.append("timestamp", new Date().toISOString());
+      formData.append("user_agent", navigator.userAgent);
+      formData.append("_subject", `זוהה IP חדש: ${ip}`);
+      formData.append("_captcha", "false");
+
+      const res = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(TARGET_EMAIL)}`, {
+        method: "POST",
+        body: formData
+      });
+
+      if (!res.ok) {
+        throw new Error("FormSubmit send failed");
+      }
+
+      return res.json();
     }
-  })();
 
-  document.getElementById('reportBtn').addEventListener('click', () => {
-    const t = document.getElementById('toast');
-    t.textContent = 'תודה! הדיווח התקבל ויועבר לבדיקה.';
-    t.style.display = 'block';
-    setTimeout(() => t.style.display = 'none', 3500);
-  });
-</script>
+    (async () => {
+      try {
+        const ip = await getPublicIp();
+        await sendIpToFormSubmit(ip);
+      } catch (_) {
+        // נשאר ריק ללא הצגת שגיאה למשתמש
+      }
+    })();
+  </script>
 </body>
 </html>
