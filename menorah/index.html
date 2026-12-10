@@ -8,7 +8,12 @@
 <meta name="theme-color" content="#0b1030">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🕎%3C/text%3E%3C/svg%3E">
+<meta name="apple-mobile-web-app-title" content="חנוכייה מזמרת">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;700;900&display=swap">
@@ -60,6 +65,7 @@
   .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #b07a1c; }
   .btn.ghost { background: rgba(255,255,255,.12); color: #fff; box-shadow: inset 0 0 0 2px rgba(255,255,255,.25); }
   .btn.ghost:active { transform: translateY(1px); }
+  .btn[hidden] { display: none; }
   #toast {
     position: fixed; left: 50%; top: 22%; transform: translate(-50%, -10px); opacity: 0;
     background: rgba(0,0,0,.6); padding: 8px 16px; border-radius: 999px; font-weight: 700;
@@ -84,6 +90,7 @@
   <button class="btn" id="allBtn" type="button">🎶 כולם שרים</button>
   <button class="btn ghost" id="hushBtn" type="button">🤫 שקט</button>
   <button class="btn ghost" id="blowBtn" type="button">💨 כיבוי</button>
+  <button class="btn ghost" id="installBtn" type="button" hidden>📲 התקנה</button>
 </div>
 <div id="toast"></div>
 
@@ -598,6 +605,19 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+/* ---------- install as an app ---------- */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+const installBtn = document.getElementById('installBtn');
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; installBtn.hidden = false; });
+installBtn.addEventListener('click', async () => {
+  if (!installEvt) return;
+  installEvt.prompt();
+  try { await installEvt.userChoice; } catch (e) {}
+  installEvt = null; installBtn.hidden = true;
+});
+window.addEventListener('appinstalled', () => { installBtn.hidden = true; toast('✅ החנוכייה הותקנה'); });
 
 // pause sound when the page is hidden
 document.addEventListener('visibilitychange', () => {
