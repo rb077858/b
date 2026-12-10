@@ -4,140 +4,113 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>חנוכייה מזמרת</title>
-<meta name="description" content="חנוכייה מזמרת: נוגעים בנר והוא מתחיל לשיר את מי ימלל. נוגעים בשמש וכל הנרות שרים יחד במקהלה.">
-<meta name="theme-color" content="#0b1030">
+<meta name="description" content="חנוכייה מזמרת: נוגעים בנר והוא שר מי ימלל, גוררים אותו למעלה ולמטה והוא שר איתכם, וכל הנרות הדולקים מתאימים לו הרמוניה.">
+<meta name="theme-color" content="#e9ebf1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="חנוכייה מזמרת">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;800&display=swap">
 <style>
-  :root { --gold: #f6c453; --bg1: #0b1030; --bg2: #1d1550; }
+  :root { --gold: #ffd479; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; overflow: hidden; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #e9ebf1; }
   body {
-    font-family: Heebo, system-ui, sans-serif; color: #fff;
-    background: radial-gradient(120% 80% at 50% 0%, var(--bg2), var(--bg1) 70%);
-    display: flex; flex-direction: column;
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-    user-select: none; -webkit-user-select: none; touch-action: manipulation;
+    font-family: Heebo, system-ui, sans-serif; color: #2d2a3e;
+    user-select: none; -webkit-user-select: none; touch-action: none; overscroll-behavior: none;
   }
-  #stars { position: fixed; inset: 0; pointer-events: none; }
-  .star { position: absolute; width: 2px; height: 2px; background: #fff; border-radius: 50%; animation: tw 3s ease-in-out infinite; }
-  @keyframes tw { 50% { opacity: .2; } }
-  header { text-align: center; padding: 12px 12px 0; position: relative; z-index: 1; }
-  h1 { margin: 0; font-size: clamp(26px, 7vw, 40px); font-weight: 900; color: var(--gold);
-       text-shadow: 0 0 18px rgba(246,196,83,.55); letter-spacing: .5px; }
-  .hint { margin: 4px 0 0; font-size: clamp(13px, 3.6vw, 16px); opacity: .85; min-height: 1.4em; transition: opacity .3s; }
-  #stage { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; }
-  #menorah { width: 100%; height: 100%; max-width: 900px; display: block; overflow: visible; }
-  .hit { fill: transparent; cursor: pointer; }
-  .flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flick .18s ease-in-out infinite alternate; }
-  .flame.alt { animation-duration: .23s; animation-direction: alternate-reverse; }
-  @keyframes flick { from { transform: scale(1, 1) skewX(-2deg); } to { transform: scale(.92, 1.08) skewX(3deg); } }
-  .fire, .glow { transition: opacity .35s; }
-  .candle-g { transition: transform .12s; transform-box: fill-box; transform-origin: 50% 100%; }
-  .candle-g.bop { transform: scaleY(1.04) scaleX(.97); }
-  .note { font-size: 34px; fill: #ffe9a8; pointer-events: none; animation: rise 1.6s ease-out forwards; }
-  @keyframes rise { from { opacity: 1; transform: translate(0,0) rotate(0deg); } to { opacity: 0; transform: translate(var(--dx), -150px) rotate(var(--rot)); } }
-  .smoke { fill: #ccd; opacity: .0; pointer-events: none; animation: smoke 1.4s ease-out forwards; }
-  @keyframes smoke { 0% { opacity: .55; transform: translate(0,0) scale(.6); } 100% { opacity: 0; transform: translate(10px,-90px) scale(2.2); } }
-  #lyrics {
-    text-align: center; font-size: clamp(20px, 5.6vw, 30px); font-weight: 700; min-height: 1.6em;
-    padding: 0 10px; line-height: 1.5; position: relative; z-index: 1;
-  }
-  #lyrics .s { opacity: .4; transition: opacity .15s, color .15s; }
-  #lyrics .s.on { opacity: 1; color: var(--gold); text-shadow: 0 0 12px rgba(246,196,83,.8); }
-  #lyrics .s.done { opacity: .9; }
-  .bar { display: flex; gap: 8px; justify-content: center; padding: 10px 10px 14px; flex-wrap: wrap; position: relative; z-index: 1; }
-  .btn {
-    font: inherit; font-weight: 700; font-size: clamp(15px, 4vw, 17px); color: #1a1240;
-    background: linear-gradient(#ffe08a, #f0b43c); border: 0; border-radius: 999px;
-    padding: 11px 16px; min-height: 46px; box-shadow: 0 4px 0 #b07a1c, 0 6px 14px rgba(0,0,0,.35);
-    cursor: pointer;
-  }
-  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #b07a1c; }
-  .btn.ghost { background: rgba(255,255,255,.12); color: #fff; box-shadow: inset 0 0 0 2px rgba(255,255,255,.25); }
-  .btn.ghost:active { transform: translateY(1px); }
-  .btn[hidden] { display: none; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .ui { position: fixed; left: 0; right: 0; z-index: 2; pointer-events: none; text-align: center; }
+  .top { top: 0; padding: calc(env(safe-area-inset-top) + 14px) 16px 0; }
+  h1 { margin: 0; font-weight: 800; font-size: clamp(20px, 5.4vw, 30px); letter-spacing: .3px;
+       color: #3a3550; }
+  .hint { margin: 6px auto 0; max-width: 30em; font-size: clamp(13px, 3.5vw, 15px); color: rgba(58,53,80,.6);
+          line-height: 1.45; transition: opacity .5s; }
+  .bottom { bottom: 0; padding: 0 12px calc(env(safe-area-inset-bottom) + 14px); }
+  #lyrics { font-size: clamp(19px, 5.2vw, 28px); font-weight: 600; min-height: 1.6em; line-height: 1.5; margin-bottom: 10px;
+            color: #3a3550; }
+  #lyrics .s { opacity: .3; transition: opacity .12s, color .12s; }
+  #lyrics .s.done { opacity: .75; }
+  #lyrics .s.on { opacity: 1; color: #e0861a; }
+  .tools { display: inline-flex; gap: 12px; padding: 8px; border-radius: 999px; pointer-events: auto;
+           background: transparent; align-items: center; }
+  .tb { width: 54px; height: 54px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center;
+        background: #fff; color: #4a4560; box-shadow: 0 4px 14px rgba(60,55,90,.16); transition: transform .12s, background .2s; position: relative; }
+  .tb:active { transform: scale(.9); }
+  .tb svg { width: 26px; height: 26px; }
+  .tb.main { width: 64px; height: 64px; background: linear-gradient(160deg, #ffcf6e, #f39a2b); color: #fff; box-shadow: 0 8px 22px rgba(243,154,43,.4); }
+  .tb[hidden] { display: none; }
+  .tb .lbl { position: absolute; top: 100%; margin-top: 2px; font-size: 11px; white-space: nowrap; color: rgba(58,53,80,.55); }
+  .tools { margin-bottom: 14px; }
   #toast {
-    position: fixed; left: 50%; top: 22%; transform: translate(-50%, -10px); opacity: 0;
-    background: rgba(0,0,0,.6); padding: 8px 16px; border-radius: 999px; font-weight: 700;
-    pointer-events: none; transition: opacity .25s, transform .25s; z-index: 5; white-space: nowrap;
+    position: fixed; left: 50%; top: 30%; transform: translate(-50%, -8px); opacity: 0; z-index: 3;
+    background: #fff; color: #3a3550;
+    padding: 8px 18px; border-radius: 999px; font-weight: 600; pointer-events: none; white-space: nowrap;
+    transition: opacity .25s, transform .25s; box-shadow: 0 6px 20px rgba(60,55,90,.18);
   }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
   @media (orientation: landscape) and (max-height: 520px) {
-    header { padding-top: 4px; } .hint { display: none; } .bar { padding: 4px 10px 8px; }
-    #lyrics { font-size: 20px; min-height: 1.4em; }
+    .top { padding-top: 8px; } .hint { display: none; }
+    #lyrics { font-size: 18px; margin-bottom: 4px; min-height: 1.4em; }
+    .tb, .tb.main { width: 46px; height: 46px; } .tb .lbl { display: none; } .tools { margin-bottom: 0; }
   }
 </style>
 </head>
 <body>
-<div id="stars"></div>
-<header>
+<canvas id="c" aria-label="חנוכייה עם נרות שרים"></canvas>
+<div class="ui top">
   <h1>חנוכייה מזמרת</h1>
-  <p class="hint" id="hint">נגעו בנר כדי שישיר · נגעו בשמש וכולם ישירו יחד</p>
-</header>
-<div id="stage"><svg id="menorah" viewBox="0 0 900 820" preserveAspectRatio="xMidYMid meet" aria-label="חנוכייה"></svg></div>
-<div id="lyrics" aria-live="off"></div>
-<div class="bar">
-  <button class="btn" id="allBtn" type="button">🎶 כולם שרים</button>
-  <button class="btn ghost" id="hushBtn" type="button">🤫 שקט</button>
-  <button class="btn ghost" id="blowBtn" type="button">💨 כיבוי</button>
-  <button class="btn ghost" id="installBtn" type="button" hidden>📲 התקנה</button>
+  <p class="hint" id="hint">נגעו בנר והוא ישיר · גררו אותו למעלה ולמטה וצרו מנגינה · השמש מפעיל את כולם</p>
+</div>
+<div class="ui bottom">
+  <div id="lyrics" aria-live="off"></div>
+  <div class="tools">
+    <button class="tb main" id="allBtn" type="button" aria-label="כולם שרים">
+      <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+      <svg id="stopIcon" viewBox="0 0 24 24" fill="currentColor" style="display:none"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>
+      <span class="lbl" id="allLbl">כולם שרים</span>
+    </button>
+    <button class="tb" id="blowBtn" type="button" aria-label="כיבוי">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/></svg>
+      <span class="lbl">כיבוי</span>
+    </button>
+    <button class="tb" id="installBtn" type="button" aria-label="התקנה" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+      <span class="lbl">התקנה</span>
+    </button>
+  </div>
 </div>
 <div id="toast"></div>
 
 <script>
 (() => {
 'use strict';
-const SVGNS = 'http://www.w3.org/2000/svg';
-const svg = document.getElementById('menorah');
-const el = (tag, attrs = {}, parent) => {
-  const n = document.createElementNS(SVGNS, tag);
-  for (const k in attrs) n.setAttribute(k, attrs[k]);
-  if (parent) parent.appendChild(n);
-  return n;
-};
-
-/* ---------- stars ---------- */
-const starBox = document.getElementById('stars');
-for (let i = 0; i < 60; i++) {
-  const s = document.createElement('div');
-  s.className = 'star';
-  s.style.left = Math.random() * 100 + '%';
-  s.style.top = Math.random() * 60 + '%';
-  s.style.animationDelay = (Math.random() * 3) + 's';
-  s.style.opacity = .3 + Math.random() * .7;
-  starBox.appendChild(s);
-}
-
 /* ---------- the song: מי ימלל (traditional) ---------- */
-// pitch-class sets used to build harmony lines
-const MAJ = [0, 2, 4, 5, 7, 9, 11];
-const GMIN = [7, 9, 10, 0, 2, 3, 6];
-const CMIN = [0, 2, 3, 5, 7, 8, 10];
+// melody (MIDI, written in C), durations in eighths, and the chord under every note
 const V1 = [72, 72, 67, 72, 74, 76, 76, 72, 74], V1d = [1, 1, 1, 1, 1, 1, 1, 1, 4];
+const V1c = ['C', 'C', 'C', 'C', 'G', 'C', 'C', 'C', 'G'];
 const C1 = [79, 82, 81, 79, 78, 74, 78, 81, 79], C1d = [1, 1, 2, 1, 1, 1, 1, 1, 3];
+const C1c = ['Gm', 'Gm', 'Gm', 'Gm', 'D', 'D', 'D', 'D', 'Gm'];
 const VERSE = [
-  { t: 'מִי יְ-מַ-לֵּל גְּבוּ-רוֹת יִשְׂ-רָ-אֵל', n: V1, d: V1d, s: MAJ },
-  { t: 'אוֹ-תָן מִי יִמְ-נֶה?', n: [77, 76, 79, 76, 79], d: [1, 1, 2, 2, 4], s: MAJ },
-  { t: 'הֵן בְּ-כָל דּוֹר יָ-קוּם הַ-גִּי-בּוֹר', n: V1, d: V1d, s: MAJ },
-  { t: 'גּוֹ-אֵל הָ-עָם', n: [76, 72, 69, 72], d: [2, 2, 2, 6], s: MAJ },
+  { t: 'מִי יְ-מַ-לֵּל גְּבוּ-רוֹת יִשְׂ-רָ-אֵל', n: V1, d: V1d, c: V1c },
+  { t: 'אוֹ-תָן מִי יִמְ-נֶה?', n: [77, 76, 79, 76, 79], d: [1, 1, 2, 2, 4], c: ['F', 'F', 'C', 'C', 'C'] },
+  { t: 'הֵן בְּ-כָל דּוֹר יָ-קוּם הַ-גִּי-בּוֹר', n: V1, d: V1d, c: V1c },
+  { t: 'גּוֹ-אֵל הָ-עָם', n: [76, 72, 69, 72], d: [2, 2, 2, 6], c: ['C', 'C', 'F', 'C'] },
 ];
 const CHORUS = [
-  { t: 'שְׁמַע!', n: [79], d: [4], s: GMIN },
-  { t: 'בַּ-יָּ-מִים הָ-הֵם בַּ-זְּמַן הַ-זֶּה', n: C1, d: C1d, s: GMIN },
-  { t: 'מַ-כַּ-בִּי מוֹ-שִׁי-עַ וּ-פוֹ-דֶה', n: C1, d: C1d, s: GMIN },
-  { t: 'וּבְ-יָ-מֵי-נוּ כָּל עַם יִשְׂ-רָ-אֵל', n: [74, 79, 77, 75, 74, 72, 74, 75, 79], d: [1, 1, 1, 1, 1, 1, 1, 1, 4], s: CMIN },
-  { t: 'יִתְ-אַ-חֵד יָ-קוּם וְ-יִ-גָּ-אֵל', n: [75, 79, 77, 75, 74, 72, 74, 75, 72], d: [1, 1, 2, 1, 1, 1, 1, 1, 4], s: CMIN },
+  { t: 'שְׁמַע!', n: [79], d: [4], c: ['Cm'] },
+  { t: 'בַּ-יָּ-מִים הָ-הֵם בַּ-זְּמַן הַ-זֶּה', n: C1, d: C1d, c: C1c },
+  { t: 'מַ-כַּ-בִּי מוֹ-שִׁי-עַ וּ-פוֹ-דֶה', n: C1, d: C1d, c: C1c },
+  { t: 'וּבְ-יָ-מֵי-נוּ כָּל עַם יִשְׂ-רָ-אֵל', n: [74, 79, 77, 75, 74, 72, 74, 75, 79], d: [1, 1, 1, 1, 1, 1, 1, 1, 4], c: ['Cm', 'Cm', 'Cm', 'Cm', 'G', 'G', 'G', 'Cm', 'Cm'] },
+  { t: 'יִתְ-אַ-חֵד יָ-קוּם וְ-יִ-גָּ-אֵל', n: [75, 79, 77, 75, 74, 72, 74, 75, 72], d: [1, 1, 2, 1, 1, 1, 1, 1, 4], c: ['Cm', 'Cm', 'Cm', 'Cm', 'G', 'G', 'G', 'G', 'Cm'] },
 ];
+const CHORDS = { C: [0, 4, 7], F: [5, 9, 0], G: [7, 11, 2], Cm: [0, 3, 7], Gm: [7, 10, 2], D: [2, 6, 9] };
 const SONG = [...VERSE, ...CHORUS, ...VERSE];
 const TRANSPOSE = -5;     // sing it in G
 const EIGHTH = 0.27;      // seconds
@@ -163,63 +136,121 @@ SONG.forEach(p => {
   p.words = p.t.split(' ').map(w => w.split('-'));
   p.syl = [];
   p.words.forEach((w, wi) => w.forEach((s, si) => p.syl.push({ s, wi, si, v: vowelOf(s) })));
-  if (p.syl.length !== p.n.length) console.warn('syllable mismatch', p.t);
+  if (p.syl.length !== p.n.length || p.c.length !== p.n.length) console.warn('length mismatch', p.t);
 });
 
-function scaleShift(midi, steps, pcs) {
-  if (!steps) return midi;
-  const notes = [];
-  for (let m = 36; m <= 100; m++) if (pcs.includes(((m % 12) + 12) % 12)) notes.push(m);
-  let idx = notes.indexOf(midi);
-  if (idx < 0) return midi + (steps > 0 ? 4 : -3);
-  return notes[Math.max(0, Math.min(notes.length - 1, idx + steps))];
+/* ---------- voices: each candle has its own singer ----------
+   part: 'mel' sings the tune (oct = octave shift)
+         'root' / 'fifth' / 'third' hold a chord tone in [lo, hi] on "oo"
+         'under' sings the closest chord tone under the tune, with the words
+   A harmony singer that is alone (no tune singer on) sings the tune instead. */
+const VOICES = [
+  { name: 'בַּס עמוק', part: 'root', lo: 40, hi: 52, oct: -12, vib: 5.0, vibAmt: 10, fs: .85, color: '#4f8df5', stripe: '#2c5fc4', vol: .9 },
+  { name: 'בריטון', part: 'fifth', lo: 50, hi: 61, oct: -12, vib: 5.2, vibAmt: 12, fs: .92, color: '#2fb984', stripe: '#1c8a60', vol: .55 },
+  { name: 'אלט', part: 'under', lo: 55, hi: 70, oct: 0, vib: 5.4, vibAmt: 14, fs: 1.08, color: '#ef6aa8', stripe: '#c2427f', vol: .55 },
+  { name: 'לָה-לָה-לָה', part: 'mel', oct: 0, vib: 5.3, vibAmt: 8, fs: 1.05, color: '#ff9f43', stripe: '#d9741a', vol: .75, stacc: true },
+  { name: 'טנור', part: 'mel', oct: 0, vib: 5.2, vibAmt: 14, fs: 1, color: '#a66cff', stripe: '#7b42d6', vol: .75 },
+  { name: 'סופרן אופרה', part: 'mel', oct: 12, vib: 5.6, vibAmt: 26, fs: 1.18, color: '#ff5e5e', stripe: '#cf3434', vol: .38 },
+  { name: 'מצייצת', part: 'third', lo: 74, hi: 86, oct: 12, vib: 6.0, vibAmt: 12, fs: 1.3, color: '#3cc6e6', stripe: '#1d97b6', vol: .26 },
+  { name: 'רובוט', part: 'third', lo: 57, hi: 68, oct: 0, vib: 0, vibAmt: 0, fs: 1, color: '#9aa4b8', stripe: '#6e7891', vol: .9, robot: true, stacc: true },
+  { name: 'השמש', part: 'mel', oct: 0, vib: 5.2, vibAmt: 14, fs: 1, color: '#f6f0de', stripe: '#d9c68f', vol: .75 },
+];
+const isTune = vi => VOICES[vi].part === 'mel';
+
+const chordPcs = name => CHORDS[name].map(pc => (pc + TRANSPOSE + 120) % 12);
+// the note of pitch class pc nearest to the middle of [lo, hi]
+function placePc(pc, lo, hi) {
+  const mid = (lo + hi) / 2;
+  let best = null;
+  for (let m = lo; m <= hi; m++) if (m % 12 === pc && (best === null || Math.abs(m - mid) < Math.abs(best - mid))) best = m;
+  return best === null ? lo + ((pc - lo) % 12 + 12) % 12 : best;
+}
+// pitch for one voice on one note; prev = what it sang before (stay close to it)
+function partPitch(v, melody, chord, prev) {
+  const pcs = chordPcs(chord);
+  if (v.part === 'mel') return melody + v.oct;
+  if (v.part === 'under') {
+    // closest chord tone 3..9 semitones under the tune
+    for (let k = 3; k <= 9; k++) if (pcs.includes((melody - k + 120) % 12)) return melody - k;
+    return melody - 12;
+  }
+  const pc = v.part === 'root' ? pcs[0] : v.part === 'fifth' ? pcs[2] : pcs[1];
+  if (prev != null) {
+    // smooth voice leading: the nearest note of that pc to the last note, inside the range
+    let best = null;
+    for (let m = v.lo; m <= v.hi; m++) if (m % 12 === pc && (best === null || Math.abs(m - prev) < Math.abs(best - prev))) best = m;
+    if (best !== null) return best;
+  }
+  return placePc(pc, v.lo, v.hi);
 }
 
-/* ---------- voices: each candle has its own singer ---------- */
-const FORMANTS = {
-  a: [800, 1150, 2900], e: [450, 1900, 2550], i: [300, 2300, 3000],
-  o: [470, 820, 2800], u: [330, 720, 2500],
-};
-// index 0..7 = left to right, 8 = shamash
-const VOICES = [
-  { name: 'בַּס עמוק', oct: -12, harm: 0, wave: 'sawtooth', vib: 4.5, vibAmt: 12, fs: .82, color: '#4f8df5', stripe: '#2c5fc4', vol: 1.0 },
-  { name: 'בריטון', oct: -12, harm: 2, wave: 'sawtooth', vib: 5, vibAmt: 14, fs: .9, color: '#2fb984', stripe: '#1c8a60', vol: .85 },
-  { name: 'אלט', oct: 0, harm: -2, wave: 'sawtooth', vib: 5.5, vibAmt: 16, fs: 1.05, color: '#ef6aa8', stripe: '#c2427f', vol: .7 },
-  { name: 'לָה-לָה-לָה', oct: 0, harm: 0, wave: 'triangle', vib: 6, vibAmt: 10, fs: 1.1, color: '#ff9f43', stripe: '#d9741a', vol: .95, stacc: true },
-  { name: 'טנור', oct: 0, harm: 0, wave: 'sawtooth', vib: 5.2, vibAmt: 18, fs: 1, color: '#a66cff', stripe: '#7b42d6', vol: .8 },
-  { name: 'סופרן אופרה', oct: 12, harm: 0, wave: 'sawtooth', vib: 6.2, vibAmt: 40, fs: 1.2, color: '#ff5e5e', stripe: '#cf3434', vol: .55 },
-  { name: 'מצייצת', oct: 12, harm: 2, wave: 'square', vib: 8, vibAmt: 22, fs: 1.35, color: '#3cc6e6', stripe: '#1d97b6', vol: .32 },
-  { name: 'רובוט', oct: 0, harm: 2, wave: 'square', vib: 0, vibAmt: 0, fs: 1, color: '#9aa4b8', stripe: '#6e7891', vol: .35, robot: true },
-  { name: 'השמש', oct: 0, harm: 0, wave: 'sawtooth', vib: 5, vibAmt: 15, fs: 1, color: '#f6f0de', stripe: '#d9c68f', vol: .9 },
-];
-
 /* ---------- audio ---------- */
-let ac = null, master = null;
+// vowel formants: [frequency, bandwidth, level]
+const FORMANTS = {
+  a: [[750, 90, 1], [1150, 110, .55], [2800, 170, .22]],
+  e: [[450, 70, 1], [1900, 110, .45], [2600, 170, .25]],
+  i: [[300, 60, 1], [2250, 120, .38], [3000, 190, .2]],
+  o: [[480, 70, 1], [830, 90, .55], [2800, 170, .15]],
+  u: [[330, 60, 1], [720, 80, .4], [2500, 170, .1]],
+};
+let ac = null, master = null, bus = null;
+const waveCache = new Map();
+// a soft sung vowel: harmonics shaped by the vowel's formants
+function vowelWave(ctx, vowel, f0, fs, robot) {
+  const key = vowel + '|' + Math.round(f0 / 8) + '|' + fs + '|' + (robot ? 1 : 0);
+  if (waveCache.has(key) && waveCache.get(key).ctx === ctx) return waveCache.get(key).w;
+  const n = Math.max(2, Math.min(48, Math.floor(7000 / f0)));
+  const re = new Float32Array(n + 1), im = new Float32Array(n + 1);
+  for (let k = 1; k <= n; k++) {
+    const f = k * f0;
+    let a = 0.04;
+    for (const [F, bw, lv] of FORMANTS[vowel]) {
+      const x = (f - F * fs) / (bw * (robot ? .6 : 1.4));
+      a += lv / (1 + x * x);
+    }
+    im[k] = a * Math.pow(k, robot ? -0.3 : -0.9);
+  }
+  const w = ctx.createPeriodicWave(re, im);
+  waveCache.set(key, { ctx, w });
+  return w;
+}
+
+function buildGraph(ctx) {
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -10; comp.knee.value = 12; comp.ratio.value = 3;
+  comp.attack.value = 0.01; comp.release.value = 0.25;
+  const m = ctx.createGain(); m.gain.value = 1.6;
+  const b = ctx.createGain(); b.gain.value = 0.5;   // follows how many sing
+  // small room reverb
+  const conv = ctx.createConvolver();
+  const len = Math.floor(ctx.sampleRate * 1.6), buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.5) * 0.5;
+  }
+  conv.buffer = buf;
+  const wet = ctx.createGain(); wet.gain.value = 0.35;
+  b.connect(m); b.connect(conv); conv.connect(wet); wet.connect(m);
+  m.connect(comp); comp.connect(ctx.destination);
+  const outs = VOICES.map((v, i) => {
+    const o = ctx.createGain(); o.gain.value = v.vol;
+    if (ctx.createStereoPanner) {
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = i === 8 ? 0 : (i - 3.5) / 7;
+      o.connect(pan); pan.connect(b);
+    } else o.connect(b);
+    return o;
+  });
+  return { master: m, bus: b, outs };
+}
+
 function ensureAudio() {
   if (!ac) {
     const AC = window.AudioContext || window.webkitAudioContext;
     ac = new AC();
-    const comp = ac.createDynamicsCompressor();
-    comp.threshold.value = -18; comp.ratio.value = 4;
-    master = ac.createGain(); master.gain.value = 0.5;
-    // small room reverb
-    const conv = ac.createConvolver();
-    const len = ac.sampleRate * 1.4, buf = ac.createBuffer(2, len, ac.sampleRate);
-    for (let c = 0; c < 2; c++) {
-      const d = buf.getChannelData(c);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
-    }
-    conv.buffer = buf;
-    const wet = ac.createGain(); wet.gain.value = 0.22;
-    master.connect(comp); master.connect(conv); conv.connect(wet); wet.connect(comp);
-    comp.connect(ac.destination);
-    VOICES.forEach((v, i) => {
-      v.out = ac.createGain();
-      v.out.gain.value = v.vol;
-      const pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
-      if (pan) { pan.pan.value = i === 8 ? 0 : (i - 3.5) / 4.5; v.out.connect(pan); pan.connect(master); }
-      else v.out.connect(master);
-    });
+    const g = buildGraph(ac);
+    master = g.master; bus = g.bus;
+    VOICES.forEach((v, i) => { v.out = g.outs[i]; });
     // let sound play even when an iPhone is on silent
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
   }
@@ -227,50 +258,37 @@ function ensureAudio() {
 }
 
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+// every singer shares one vibrato clock, so the choir moves together
+const vibPhase = t => t * 2 * Math.PI;
 
-function sing(vi, midi, vowel, t, dur) {
+function sing(ctx, out, vi, midi, vowel, t, dur, opts = {}) {
   const v = VOICES[vi];
   const f = mtof(midi);
-  const g = ac.createGain();
-  const len = v.stacc ? Math.min(dur, EIGHTH * 0.55) : dur * 0.94;
-  const atk = v.robot ? 0.01 : 0.04;
+  const len = v.stacc ? Math.min(dur, EIGHTH * 0.6) : dur;
+  const atk = v.robot ? 0.015 : (opts.soft ? 0.09 : 0.045);
+  const rel = v.robot ? 0.04 : 0.09;
+  const peak = 0.32;
+  const g = ctx.createGain();
   g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(0.5, t + atk);
-  g.gain.setValueAtTime(0.5, t + Math.max(atk, len - 0.06));
-  g.gain.linearRampToValueAtTime(0, t + len);
-  const oscs = [];
-  const detunes = v.robot ? [0] : [-6, 6];
-  detunes.forEach(dt => {
-    const o = ac.createOscillator();
-    o.type = v.wave; o.frequency.value = f; o.detune.value = dt;
-    oscs.push(o);
-  });
+  g.gain.linearRampToValueAtTime(peak, t + atk);
+  g.gain.setValueAtTime(peak, t + Math.max(atk, len - 0.02));
+  g.gain.linearRampToValueAtTime(0, t + len + rel);   // overlaps the next note a little: legato
+  const o = ctx.createOscillator();
+  o.setPeriodicWave(vowelWave(ctx, vowel, f, v.fs, v.robot));
+  o.frequency.value = f;
+  // tiny fixed detune per singer so unisons shimmer instead of beating
+  o.detune.value = [0, 3, -3, 2, -2, 4, -4, 0, 1][vi];
   if (v.vibAmt) {
-    const lfo = ac.createOscillator(), lg = ac.createGain();
+    const lfo = ctx.createOscillator(), lg = ctx.createGain();
     lfo.frequency.value = v.vib;
     lg.gain.setValueAtTime(0, t);
-    lg.gain.linearRampToValueAtTime(v.vibAmt, t + Math.min(0.35, len * 0.6));
-    lfo.connect(lg);
-    oscs.forEach(o => lg.connect(o.detune));
-    lfo.start(t); lfo.stop(t + len + 0.05);
+    lg.gain.setValueAtTime(0, t + Math.min(0.12, len * 0.3));
+    lg.gain.linearRampToValueAtTime(v.vibAmt, t + Math.min(0.45, len * 0.7));
+    lfo.connect(lg); lg.connect(o.detune);
+    lfo.start(t); lfo.stop(t + len + rel + 0.05);
   }
-  // vowel formants
-  const fm = FORMANTS[vowel] || FORMANTS.a;
-  const sum = ac.createGain(); sum.gain.value = 1;
-  fm.forEach((ff, k) => {
-    const bp = ac.createBiquadFilter();
-    bp.type = 'bandpass'; bp.frequency.value = ff * v.fs; bp.Q.value = k === 0 ? 6 : 9;
-    const bg = ac.createGain(); bg.gain.value = [1.6, 1.0, 0.5][k];
-    oscs.forEach(o => o.connect(bp));
-    bp.connect(bg); bg.connect(sum);
-  });
-  // a little body under the formants
-  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = f * 2.2;
-  const lg2 = ac.createGain(); lg2.gain.value = 0.25;
-  oscs.forEach(o => o.connect(lp)); lp.connect(lg2); lg2.connect(sum);
-  sum.connect(g); g.connect(v.out);
-  oscs.forEach(o => { o.start(t); o.stop(t + len + 0.05); });
-  return len;
+  o.connect(g); g.connect(out);
+  o.start(t); o.stop(t + len + rel + 0.05);
 }
 
 function sfx(type) {
@@ -282,14 +300,14 @@ function sfx(type) {
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
     const src = ac.createBufferSource(); src.buffer = buf;
     const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
-    const g = ac.createGain(); g.gain.value = 0.35;
+    const g = ac.createGain(); g.gain.value = 0.25;
     src.connect(hp); hp.connect(g); g.connect(master); src.start(t);
   } else if (type === 'blow') {
     const len = 0.6, buf = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / d.length);
     const src = ac.createBufferSource(); src.buffer = buf;
     const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
-    const g = ac.createGain(); g.gain.value = 0.5;
+    const g = ac.createGain(); g.gain.value = 0.4;
     src.connect(lp); lp.connect(g); g.connect(master); src.start(t);
   }
 }
@@ -297,20 +315,67 @@ function sfx(type) {
 /* ---------- transport: one shared song, candles join on the next note ---------- */
 const singing = new Set();    // voice indexes that are singing
 let playing = false, pos = 0, nextTime = 0, timer = null;
-const events = [];            // {t, end, phrase, syl, vowel, voices:Set}
+const events = [];            // {t, end, pi, si, v, voices:Set}
 
 function flatNotes() {
   const out = [];
-  SONG.forEach((p, pi) => p.n.forEach((m, si) => out.push({ pi, si, m, d: p.d[si] })));
+  SONG.forEach((p, pi) => p.n.forEach((m, si) => out.push({ pi, si, m: m + TRANSPOSE, d: p.d[si], c: p.c[si], v: p.syl[si].v })));
   out.push({ rest: true, d: 4 });
   return out;
 }
 const NOTES = flatNotes();
+// for the "oo" singers: how many notes in a row keep the same chord (they hold one long note)
+NOTES.forEach((n, i) => {
+  if (n.rest) return;
+  let k = i, d = 0;
+  while (k < NOTES.length && !NOTES[k].rest && NOTES[k].c === n.c && NOTES[k].pi === n.pi) { d += NOTES[k].d; k++; }
+  n.holdD = d;
+  n.holdStart = i === 0 || NOTES[i - 1].rest || NOTES[i - 1].c !== n.c || NOTES[i - 1].pi !== n.pi;
+});
 
-function start() {
-  if (playing) return;
+const lastPitch = new Map();
+function scheduleNote(ctx, outs, n, t, voices) {
+  const tuneOn = [...voices].some(isTune);
+  const P = {};
+  voices.forEach(vi => {
+    const v = VOICES[vi];
+    const harmony = v.part !== 'mel' && tuneOn;
+    if (!harmony) {
+      // alone (or a tune singer): sing the words on the tune, in its own octave
+      const shift = v.part === 'mel' ? v.oct : (v.oct || 0);
+      sing(ctx, outs[vi], vi, n.m + shift, n.v, t, n.d * EIGHTH);
+      P[vi] = [n.m + shift, n.v];
+      lastPitch.delete(vi);
+      return;
+    }
+    if (v.part === 'under') {
+      const p = partPitch(v, n.m, n.c);
+      sing(ctx, outs[vi], vi, p, n.v, t, n.d * EIGHTH);
+      P[vi] = [p, n.v];
+      return;
+    }
+    // chord singers: one held "oo" per chord (the robot taps it on every note)
+    if (v.robot) { const p = partPitch(v, n.m, n.c, lastPitch.get(vi)); sing(ctx, outs[vi], vi, p, 'o', t, n.d * EIGHTH); P[vi] = [p, 'o']; return; }
+    if (!n.holdStart && lastPitch.has(vi)) { P[vi] = [lastPitch.get(vi), 'u', true]; return; }
+    const p = partPitch(v, n.m, n.c, lastPitch.get(vi));
+    lastPitch.set(vi, p);
+    sing(ctx, outs[vi], vi, p, 'u', t, n.holdStart ? n.holdD * EIGHTH : n.d * EIGHTH, { soft: true });
+    P[vi] = [p, 'u'];
+  });
+  return P;
+}
+
+function setLevel(n = singing.size) {
+  if (!ac) return;
+  // keep the total even: more singers, each a bit softer
+  bus.gain.setTargetAtTime(0.9 / Math.sqrt(Math.max(1, n)), ac.currentTime, 0.15);
+}
+
+function start(from = 0) {
+  if (playing || dragging) return;
   ensureAudio();
-  playing = true; pos = 0;
+  playing = true; pos = from;
+  lastPitch.clear();
   nextTime = ac.currentTime + 0.12;
   timer = setInterval(schedule, 25);
   schedule();
@@ -328,130 +393,412 @@ function schedule() {
     const n = NOTES[pos];
     const dur = n.d * EIGHTH;
     if (!n.rest) {
-      const p = SONG[n.pi], syl = p.syl[n.si];
       const voices = new Set(singing);
-      let len = dur;
-      voices.forEach(vi => {
-        const v = VOICES[vi];
-        const midi = scaleShift(n.m + TRANSPOSE, v.harm, p.s.map(x => (x + TRANSPOSE + 120) % 12)) + v.oct;
-        len = sing(vi, midi, syl.v, nextTime, dur);
-      });
-      events.push({ t: nextTime, end: nextTime + dur * 0.94, stacEnd: nextTime + Math.min(dur, EIGHTH * 0.55), pi: n.pi, si: n.si, v: syl.v, voices, noted: false });
-    }
+      const P = scheduleNote(ac, VOICES.map(v => v.out), n, nextTime, voices);
+      events.push({ P, t: nextTime, end: nextTime + dur * 0.94, stacEnd: nextTime + Math.min(dur, EIGHTH * 0.6), pi: n.pi, si: n.si, v: n.v, voices, noted: false });
+    } else lastPitch.clear();
     nextTime += dur;
     pos = (pos + 1) % NOTES.length;
   }
 }
 
-/* ---------- drawing the menorah ---------- */
-const defs = el('defs', {}, svg);
-defs.innerHTML = `
-  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#fff1b8"/><stop offset=".35" stop-color="#f6c453"/>
-    <stop offset=".7" stop-color="#c98b1f"/><stop offset="1" stop-color="#f3d27a"/>
-  </linearGradient>
-  <radialGradient id="flameG" cx=".5" cy=".75" r=".7">
-    <stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#fff4a8"/>
-    <stop offset=".6" stop-color="#ffb020"/><stop offset="1" stop-color="#ff5a00"/>
-  </radialGradient>
-  <radialGradient id="glowG">
-    <stop offset="0" stop-color="#ffd37a" stop-opacity=".55"/><stop offset="1" stop-color="#ffd37a" stop-opacity="0"/>
-  </radialGradient>
-  <linearGradient id="shine" x1="0" x2="1">
-    <stop offset="0" stop-color="#fff" stop-opacity=".0"/><stop offset=".25" stop-color="#fff" stop-opacity=".35"/>
-    <stop offset=".45" stop-color="#fff" stop-opacity="0"/>
-  </linearGradient>`;
-
-const CX = 450, CUPY = 470, GAP = 98;
-const glowLayer = el('g', {}, svg);
-const metal = el('g', { fill: 'none', stroke: 'url(#gold)', 'stroke-width': 13, 'stroke-linecap': 'round' }, svg);
-// arms
-for (let k = 1; k <= 4; k++) {
-  const r = k * GAP;
-  el('path', { d: `M ${CX - r} ${CUPY} A ${r} ${r * 0.75} 0 0 0 ${CX + r} ${CUPY}` }, metal);
-}
-// stem and base
-el('rect', { x: CX - 9, y: CUPY - 100, width: 18, height: 790 - (CUPY - 100), rx: 9, fill: 'url(#gold)', stroke: 'none' }, svg);
-el('path', { d: `M ${CX - 120} 790 Q ${CX} 730 ${CX + 120} 790 Z`, fill: 'url(#gold)', stroke: 'none' }, svg);
-el('rect', { x: CX - 140, y: 786, width: 280, height: 18, rx: 9, fill: 'url(#gold)' }, svg);
-// decorative knobs on the stem
-[1, 2, 3, 4].forEach(k => el('ellipse', { cx: CX, cy: CUPY + k * GAP * 0.75, rx: 17, ry: 10, fill: 'url(#gold)' }, svg));
-
-const notesLayer = el('g', {}, svg);
-const candles = [];
-
-function candleX(i) {
-  if (i === 8) return CX;
-  const k = i < 4 ? 4 - i : i - 3;           // arm number
-  return i < 4 ? CX - k * GAP : CX + k * GAP;
-}
-
-for (let i = 0; i < 9; i++) {
-  const v = VOICES[i];
-  const isSh = i === 8;
-  const x = candleX(i);
-  const cupY = isSh ? CUPY - 100 : CUPY;
-  const h = isSh ? 170 : 150, w = isSh ? 62 : 56;
-  const top = cupY - h;
-  const g = el('g', { class: 'candle-wrap' }, svg);
-
-  // glow behind
-  const glow = el('circle', { cx: x, cy: top - 40, r: 120, fill: 'url(#glowG)', class: 'glow', opacity: 0 }, glowLayer);
-
-  // cup
-  el('path', { d: `M ${x - 38} ${cupY - 14} L ${x + 38} ${cupY - 14} L ${x + 26} ${cupY + 10} L ${x - 26} ${cupY + 10} Z`, fill: 'url(#gold)' }, g);
-
-  const body = el('g', { class: 'candle-g' }, g);
-  const clip = el('clipPath', { id: 'cl' + i }, defs);
-  el('rect', { x: x - w / 2, y: top, width: w, height: h - 12, rx: 14 }, clip);
-  el('rect', { x: x - w / 2, y: top, width: w, height: h - 12, rx: 14, fill: v.color }, body);
-  const stripes = el('g', { 'clip-path': `url(#cl${i})`, opacity: .55 }, body);
-  for (let s = -2; s < 8; s++) {
-    el('path', { d: `M ${x - w} ${top + s * 34} l ${w * 2} 40 l 0 12 l ${-w * 2} -40 Z`, fill: v.stripe }, stripes);
+// test hook: render the song offline for a set of singers
+window.__menorahRender = async (voiceList, seconds = 20) => {
+  const ctx = new OfflineAudioContext(2, 44100 * seconds, 44100);
+  const g = buildGraph(ctx);
+  g.bus.gain.value = 0.9 / Math.sqrt(Math.max(1, voiceList.length));
+  lastPitch.clear();
+  let t = 0.1;
+  for (const n of NOTES) {
+    if (t > seconds - 1) break;
+    if (n.rest) lastPitch.clear(); else scheduleNote(ctx, g.outs, n, t, new Set(voiceList));
+    t += n.d * EIGHTH;
   }
-  el('rect', { x: x - w / 2, y: top, width: w, height: h - 12, rx: 14, fill: 'url(#shine)' }, body);
-  // wax drip
-  el('path', { d: `M ${x - w / 2 + 4} ${top + 8} q 6 18 12 4 q 4 24 10 2 q 6 14 12 -2 q 5 10 ${w / 2 - 14} -4 L ${x + w / 2 - 4} ${top + 2} Z`, fill: '#fff', opacity: .35 }, body);
+  const buf = await ctx.startRendering();
+  lastPitch.clear();
+  return [buf.getChannelData(0), buf.getChannelData(1)];
+};
+
+/* ---------- singing by dragging: a held note that follows your finger ---------- */
+let dragging = null;          // { ci, lead, harm: Map(vi -> live voice), midi, vowel }
+let songPausedAt = -1;
+const G_MAJOR = [7, 9, 11, 0, 2, 4, 6];
+const SCALE = [];
+for (let m = 28; m <= 100; m++) if (G_MAJOR.includes(m % 12)) SCALE.push(m);
+const CENTER = [43, 50, 62, 67, 59, 74, 79, 62, 67];
+const DRAG_CHORDS = [[7, 11, 2], [2, 6, 9], [0, 4, 7], [4, 7, 11], [9, 0, 4]];   // G D C Em Am
+// what each singer does when another candle leads
+const HPART = [
+  { part: 'root', lo: 40, hi: 52 }, { part: 'fifth', lo: 50, hi: 61 }, { part: 'under' },
+  { part: 'fifth', lo: 60, hi: 72 }, { part: 'third', lo: 55, hi: 67 }, { part: 'octave' },
+  { part: 'third', lo: 74, hi: 86 }, { part: 'third', lo: 57, hi: 68 }, { part: 'root', lo: 55, hi: 67 },
+];
+function nearestPc(pc, lo, hi, prev) {
+  const ref = prev != null ? prev : (lo + hi) / 2;
+  let best = null;
+  for (let m = lo; m <= hi; m++) if (m % 12 === pc && (best === null || Math.abs(m - ref) < Math.abs(best - ref))) best = m;
+  return best;
+}
+function harmonyFor(vi, lead, prev) {
+  const ch = DRAG_CHORDS.find(c => c.includes(lead % 12)) || DRAG_CHORDS[0];
+  const h = HPART[vi];
+  if (h.part === 'octave') return lead + 12 <= 86 ? lead + 12 : nearestPc(ch[1], 67, 79, prev);
+  if (h.part === 'under') {
+    for (let k = 3; k <= 9; k++) if (ch.includes((lead - k + 120) % 12)) return lead - k;
+    return lead - 12;
+  }
+  const pc = h.part === 'root' ? ch[0] : h.part === 'fifth' ? ch[2] : ch[1];
+  return nearestPc(pc, h.lo, h.hi, prev);
+}
+
+function liveVoice(vi) {
+  const v = VOICES[vi];
+  const o = ac.createOscillator(), g = ac.createGain();
+  g.gain.value = 0;
+  o.detune.value = [0, 3, -3, 2, -2, 4, -4, 0, 1][vi];
+  let lfo = null;
+  if (v.vibAmt) {
+    lfo = ac.createOscillator();
+    const lg = ac.createGain();
+    lfo.frequency.value = v.vib;
+    lg.gain.setValueAtTime(0, ac.currentTime);
+    lg.gain.linearRampToValueAtTime(v.vibAmt, ac.currentTime + 0.6);
+    lfo.connect(lg); lg.connect(o.detune); lfo.start();
+  }
+  o.connect(g); g.connect(v.out);
+  o.setPeriodicWave(vowelWave(ac, 'a', 220, v.fs, v.robot));
+  o.start();
+  return {
+    vi, midi: null, vowel: null,
+    set(midi, vowel) {
+      if (midi === this.midi && vowel === this.vowel) return;
+      if (vowel !== this.vowel || this.midi === null || Math.abs(midi - this.midi) > 4) o.setPeriodicWave(vowelWave(ac, vowel, mtof(midi), v.fs, v.robot));
+      // glide between notes, like a singer
+      o.frequency.setTargetAtTime(mtof(midi), ac.currentTime, this.midi === null ? 0.001 : 0.035);
+      if (this.midi === null) g.gain.setTargetAtTime(0.32, ac.currentTime, 0.05);
+      this.midi = midi; this.vowel = vowel;
+    },
+    off() {
+      const t = ac.currentTime;
+      g.gain.cancelScheduledValues(t);
+      g.gain.setTargetAtTime(0, t, 0.06);
+      o.stop(t + 0.5); if (lfo) lfo.stop(t + 0.5);
+    },
+  };
+}
+
+function beginDrag(ci) {
+  ensureAudio();
+  hideHint();
+  const c = candles[ci];
+  if (!c.lit) { c.lit = true; sfx('light'); }
+  if (playing) { songPausedAt = pos; pauseSong(); }
+  dragging = { ci, lead: liveVoice(ci), harm: new Map(), midi: null, vowel: null };
+  singing.forEach(k => { if (k !== ci) dragging.harm.set(k, liveVoice(k)); });
+  setLevel(1 + dragging.harm.size);
+  showLyrics(-1);
+}
+function updateDrag(dx, dy) {
+  const d = dragging, c = candles[d.ci];
+  const steps = Math.max(-6, Math.min(9, Math.round(dy / (L.colW * 0.42))));
+  const idx = SCALE.indexOf(CENTER[d.ci]);
+  const midi = SCALE[Math.max(0, Math.min(SCALE.length - 1, idx + steps))];
+  const r = dx / L.cw;
+  const vowel = r < -0.9 ? 'i' : r < -0.3 ? 'e' : r < 0.3 ? 'a' : r < 0.9 ? 'o' : 'u';
+  c.ts = Math.max(0.6, Math.min(1.9, 1 + dy / c.h0));
+  c.tl = Math.max(-0.9, Math.min(0.9, dx / (L.cw * 1.6)));
+  if (midi === d.midi && vowel === d.vowel) return;
+  if (midi !== d.midi) c.sv += 2;
+  d.midi = midi; d.vowel = vowel;
+  d.lead.set(midi, vowel);
+  c.vowel = vowel;
+  d.harm.forEach((lv, vi) => {
+    const p = harmonyFor(vi, midi, lv.midi);
+    if (p !== lv.midi) { candles[vi].sv += 1.5; candles[vi].ts = 1 + Math.max(-0.2, Math.min(0.35, (p - CENTER[vi]) * 0.025)); }
+    lv.set(p, vowel);
+    candles[vi].vowel = vowel;
+  });
+}
+function endDrag() {
+  const d = dragging;
+  if (!d) return;
+  d.lead.off();
+  d.harm.forEach(lv => lv.off());
+  candles.forEach(c => { c.ts = 1; c.tl = 0; });
+  dragging = null;
+  if (songPausedAt >= 0 && singing.size) { const p = songPausedAt; songPausedAt = -1; setLevel(); start(p); }
+  songPausedAt = -1;
+}
+function pauseSong() {
+  playing = false;
+  clearInterval(timer); timer = null;
+  events.length = 0;
+}
+
+/* ---------- stage, menorah and candles ---------- */
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+const L = {};                 // layout
+const SH = 8;                 // the shamash
+const candles = VOICES.map((v, i) => ({
+  i, lit: false, flame: 0, s: 1, sv: 0, l: 0, lv: 0, ts: 1, tl: 0,
+  open: 0, vowel: 'a', blinkAt: performance.now() + 1500 + Math.random() * 4000, blink: 0, happy: 0,
+}));
+const particles = [];
+
+function mix(hex, to, a) {
+  const p = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
+  const A = p(hex), B = p(to);
+  return `rgb(${A.map((x, k) => Math.round(x + (B[k] - x) * a)).join(',')})`;
+}
+
+function layout() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  const topB = document.querySelector('.top').getBoundingClientRect().bottom + 8;
+  const botT = document.querySelector('.bottom').getBoundingClientRect().top - 8;
+  const Ah = Math.max(200, botT - topB);
+  const colW = Math.min(W * 0.96 / 9, Ah / 7.4, 130);
+  L.colW = colW; L.cw = colW * 0.74; L.ch = L.cw * 2.3;
+  L.raise = L.ch * 0.5;
+  L.cx = W / 2;
+  const total = 7.4 * colW;
+  L.cupY = topB + (Ah - total) / 2 + L.ch * 1.12 + L.raise + L.cw * 1.25 + L.ch * 0.3;
+  L.armRy = 0.72;
+  L.baseY = L.cupY + 4 * colW * L.armRy + colW * 0.25;
+  candles.forEach(c => {
+    const k = c.i < 4 ? c.i - 4 : c.i === SH ? 0 : c.i - 3;
+    c.x = L.cx + k * colW;
+    c.by = c.i === SH ? L.cupY - L.raise : L.cupY;
+    c.h0 = c.i === SH ? L.ch * 1.12 : L.ch;
+  });
+  L.gold = ctx.createLinearGradient(0, L.cupY - L.raise, 0, L.baseY + colW * 0.4);
+  L.gold.addColorStop(0, '#ffe7a6'); L.gold.addColorStop(0.45, '#f2b84b'); L.gold.addColorStop(1, '#c98a25');
+}
+
+function drawStage(now) {
+  // a bright studio: soft wall, soft floor, gentle vignette
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  const hz = Math.min(0.97, Math.max(0.3, (L.baseY + L.colW * 0.05) / H));
+  g.addColorStop(0, '#f6f7fb'); g.addColorStop(hz - 0.02, '#eceef4'); g.addColorStop(hz, '#e2e4ed'); g.addColorStop(1, '#d4d7e3');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const v = ctx.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.2, W / 2, H * 0.45, Math.max(W, H) * 0.8);
+  v.addColorStop(0, 'rgba(255,255,255,0)'); v.addColorStop(1, 'rgba(150,150,185,.28)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  // floor shadow under the menorah
+  const sy = L.baseY + L.colW * 0.32;
+  const sh = ctx.createRadialGradient(L.cx, sy, 0, L.cx, sy, L.colW * 4.6);
+  sh.addColorStop(0, 'rgba(60,55,95,.22)'); sh.addColorStop(1, 'rgba(60,55,95,0)');
+  ctx.save(); ctx.translate(0, sy); ctx.scale(1, 0.16); ctx.translate(0, -sy);
+  ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(L.cx, sy, L.colW * 4.6, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  // warm light behind lit candles
+  candles.forEach(c => {
+    if (c.flame < 0.02) return;
+    const y = c.by - c.h0 * c.s - L.cw * 0.4;
+    const r = L.colW * (1.6 + 0.3 * c.open);
+    const gl = ctx.createRadialGradient(c.x, y, 0, c.x, y, r);
+    gl.addColorStop(0, `rgba(255,190,90,${0.28 * c.flame})`); gl.addColorStop(1, 'rgba(255,190,90,0)');
+    ctx.fillStyle = gl; ctx.fillRect(c.x - r, y - r, r * 2, r * 2);
+  });
+}
+
+function drawMenorah() {
+  const { colW, cx, cupY, baseY } = L;
+  const lw = colW * 0.13;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.shadowColor = 'rgba(80,60,40,.22)'; ctx.shadowBlur = colW * 0.18; ctx.shadowOffsetY = colW * 0.06;
+  ctx.strokeStyle = L.gold; ctx.lineWidth = lw;
+  for (let k = 1; k <= 4; k++) { ctx.beginPath(); ctx.ellipse(cx, cupY, k * colW, k * colW * L.armRy, 0, 0, Math.PI); ctx.stroke(); }
+  ctx.lineWidth = lw * 1.3;
+  ctx.beginPath(); ctx.moveTo(cx, cupY - L.raise); ctx.lineTo(cx, baseY); ctx.stroke();
+  // base
+  ctx.fillStyle = L.gold;
+  ctx.beginPath();
+  ctx.moveTo(cx - colW * 1.5, baseY + colW * 0.3);
+  ctx.quadraticCurveTo(cx, baseY - colW * 0.5, cx + colW * 1.5, baseY + colW * 0.3);
+  ctx.closePath(); ctx.fill();
+  rr(cx - colW * 1.7, baseY + colW * 0.22, colW * 3.4, colW * 0.2, colW * 0.1); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  // shine along the arms
+  ctx.strokeStyle = 'rgba(255,250,225,.55)'; ctx.lineWidth = lw * 0.28;
+  for (let k = 1; k <= 4; k++) { ctx.beginPath(); ctx.ellipse(cx, cupY - lw * 0.18, k * colW, k * colW * L.armRy, 0, Math.PI * 0.62, Math.PI * 0.9); ctx.stroke(); }
+  // knobs and cups
+  ctx.fillStyle = L.gold;
+  for (let k = 1; k <= 4; k++) { ctx.beginPath(); ctx.ellipse(cx, cupY + k * colW * L.armRy, lw * 1.2, lw * 0.75, 0, 0, Math.PI * 2); ctx.fill(); }
+  candles.forEach(c => {
+    const w = L.cw * 1.3, h = colW * 0.17;
+    ctx.beginPath();
+    ctx.moveTo(c.x - w / 2, c.by - h * 0.3); ctx.lineTo(c.x + w / 2, c.by - h * 0.3);
+    ctx.lineTo(c.x + w * 0.32, c.by + h); ctx.lineTo(c.x - w * 0.32, c.by + h); ctx.closePath(); ctx.fill();
+  });
+  ctx.restore();
+}
+function rr(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+const MOUTH = { a: [0.34, 0.34], e: [0.4, 0.17], i: [0.42, 0.11], o: [0.26, 0.3], u: [0.17, 0.2] };
+let look = { x: 0, y: 0 };
+
+function bodyPath(x, by, h, tw, bw, lx) {
+  const R = tw * 0.5, top = by - h;
+  ctx.beginPath();
+  ctx.moveTo(x - bw / 2, by);
+  ctx.bezierCurveTo(x - bw / 2, by - h * 0.45, x - tw / 2 + lx * 0.6, top + h * 0.3, x - tw / 2 + lx, top + R);
+  ctx.bezierCurveTo(x - tw / 2 + lx, top - R * 0.33, x + tw / 2 + lx, top - R * 0.33, x + tw / 2 + lx, top + R);
+  ctx.bezierCurveTo(x + tw / 2 + lx * 0.6, top + h * 0.3, x + bw / 2, by - h * 0.45, x + bw / 2, by);
+  ctx.closePath();
+}
+
+function drawCandle(c, now) {
+  const v = VOICES[c.i];
+  const base = c.i === SH ? '#f5e6c4' : v.color;
+  const h = c.h0 * c.s, tw = L.cw / Math.sqrt(c.s), bw = L.cw * 1.02, lx = c.l * L.cw;
+  const x = c.x, by = c.by, top = by - h, R = tw * 0.5;
+
+  // body with soft shadow and glossy shading
+  ctx.save();
+  ctx.shadowColor = 'rgba(50,40,90,.25)'; ctx.shadowBlur = L.cw * 0.35; ctx.shadowOffsetY = L.cw * 0.12;
+  bodyPath(x, by, h, tw, bw, lx);
+  const gr = ctx.createLinearGradient(x - tw / 2 + lx * 0.5, 0, x + tw / 2 + lx * 0.5, 0);
+  gr.addColorStop(0, mix(base, '#ffffff', 0.35)); gr.addColorStop(0.45, base); gr.addColorStop(1, mix(base, '#1d1640', 0.22));
+  ctx.fillStyle = gr; ctx.fill();
+  ctx.restore();
+  ctx.save();
+  bodyPath(x, by, h, tw, bw, lx);
+  ctx.clip();
+  // melted wax on top
+  ctx.fillStyle = mix(base, '#ffffff', 0.5);
+  ctx.beginPath();
+  ctx.moveTo(x - tw + lx, top - R);
+  ctx.lineTo(x + tw + lx, top - R);
+  const dripY = top + R * 1.15;
+  ctx.lineTo(x + tw + lx, dripY);
+  const n = 4;
+  for (let k = n; k >= 0; k--) {
+    const px = x + lx - tw / 2 + (tw * k) / n;
+    const dy = (k % 2 ? 0.55 : 0.05) * R + (k === 1 ? 0.5 * R : 0);
+    ctx.quadraticCurveTo(px + tw / n / 2, dripY + dy, px, dripY);
+  }
+  ctx.closePath(); ctx.fill();
+  // gloss
+  const hl = ctx.createRadialGradient(x - tw * 0.22 + lx, top + h * 0.3, 0, x - tw * 0.22 + lx, top + h * 0.3, tw * 0.55);
+  hl.addColorStop(0, 'rgba(255,255,255,.55)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = hl; ctx.fillRect(x - tw + lx, top, tw * 2, h);
+  ctx.restore();
 
   // face
-  const fy = top + 48;
-  const face = el('g', {}, body);
-  const eyes = [];
-  [-11, 11].forEach(dx => {
-    const eg = el('g', {}, face);
-    el('ellipse', { cx: x + dx, cy: fy, rx: 8, ry: 9.5, fill: '#fff' }, eg);
-    const pupil = el('circle', { cx: x + dx, cy: fy + 1.5, r: 4.6, fill: '#1b1530' }, eg);
-    el('circle', { cx: x + dx + 1.8, cy: fy - 1, r: 1.6, fill: '#fff' }, eg);
-    const lid = el('rect', { x: x + dx - 9, y: fy - 11, width: 18, height: 0, fill: v.color }, eg);
-    eyes.push({ pupil, lid, dx });
-  });
-  el('ellipse', { cx: x - 19, cy: fy + 17, rx: 6, ry: 3.6, fill: '#ff6f91', opacity: .55 }, face);
-  el('ellipse', { cx: x + 19, cy: fy + 17, rx: 6, ry: 3.6, fill: '#ff6f91', opacity: .55 }, face);
-  const smile = el('path', { d: `M ${x - 8} ${fy + 20} Q ${x} ${fy + 28} ${x + 8} ${fy + 20}`, stroke: '#3a1d2b', 'stroke-width': 3, fill: 'none', 'stroke-linecap': 'round' }, face);
-  const mouth = el('g', { opacity: 0 }, face);
-  const mouthO = el('ellipse', { cx: x, cy: fy + 24, rx: 8, ry: 6, fill: '#4a1525' }, mouth);
-  const tongue = el('ellipse', { cx: x, cy: fy + 28, rx: 5, ry: 2.5, fill: '#ff7a8a' }, mouth);
-  if (isSh) {
-    // the shamash wears a little conductor's bow tie
-    el('path', { d: `M ${x} ${fy + 50} l -14 -8 v 16 Z M ${x} ${fy + 50} l 14 -8 v 16 Z`, fill: '#c0283d' }, body);
-    el('circle', { cx: x, cy: fy + 50, r: 4, fill: '#8f1a2b' }, body);
+  const fx = x + lx * 0.85, fy = top + R + Math.min(h * 0.14, tw * 0.55);
+  const er = tw * 0.135, es = tw * 0.21;
+  const singingNow = c.open > 0.15;
+  for (const sx of [-1, 1]) {
+    const ex = fx + sx * es;
+    if (c.happy > 0.5 || c.blink > 0.5) {
+      // closed, content eyes
+      ctx.strokeStyle = '#2a2140'; ctx.lineWidth = er * 0.38; ctx.lineCap = 'round';
+      ctx.beginPath();
+      if (c.happy > 0.5) ctx.arc(ex, fy + er * 0.25, er * 0.7, Math.PI * 1.15, Math.PI * 1.85);
+      else { ctx.moveTo(ex - er * 0.8, fy); ctx.lineTo(ex + er * 0.8, fy); }
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.ellipse(ex, fy, er, er * 1.12, 0, 0, Math.PI * 2); ctx.fill();
+      let ddx = look.x - ex, ddy = look.y - fy;
+      const dl = Math.hypot(ddx, ddy) || 1;
+      const m = Math.min(er * 0.38, dl * 0.05);
+      ddx = ddx / dl * m; ddy = ddy / dl * m;
+      ctx.fillStyle = '#2a2140';
+      ctx.beginPath(); ctx.arc(ex + ddx, fy + ddy, er * 0.58, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(ex + ddx + er * 0.2, fy + ddy - er * 0.22, er * 0.2, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // cheeks
+  ctx.fillStyle = 'rgba(255,110,140,.32)';
+  for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(fx + sx * es * 1.55, fy + er * 1.5, er * 0.7, er * 0.42, 0, 0, Math.PI * 2); ctx.fill(); }
+  // mouth
+  const my = fy + er * 2.1;
+  if (singingNow) {
+    const [mw, mh] = MOUTH[c.vowel] || MOUTH.a;
+    const w = tw * (0.1 + (mw - 0.1) * c.open), hh = tw * (0.04 + mh * c.open);
+    ctx.fillStyle = '#3d1730';
+    ctx.beginPath(); ctx.ellipse(fx, my + hh * 0.5, w / 2, hh / 2 + 0.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.clip();
+    ctx.fillStyle = '#ff7f95';
+    ctx.beginPath(); ctx.ellipse(fx, my + hh * 0.95, w * 0.35, hh * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  } else {
+    ctx.strokeStyle = '#3d1730'; ctx.lineWidth = er * 0.34; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(fx, my - er * 0.35, er * 0.65, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
+  }
+  if (c.i === SH) {
+    // the shamash conducts in a bow tie
+    const bx = fx, byy = my + er * 2.2, b = er * 0.95;
+    ctx.fillStyle = '#d6334f';
+    ctx.beginPath(); ctx.moveTo(bx, byy); ctx.lineTo(bx - b * 1.5, byy - b * 0.8); ctx.lineTo(bx - b * 1.5, byy + b * 0.8); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(bx, byy); ctx.lineTo(bx + b * 1.5, byy - b * 0.8); ctx.lineTo(bx + b * 1.5, byy + b * 0.8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#a11f37'; ctx.beginPath(); ctx.arc(bx, byy, b * 0.42, 0, Math.PI * 2); ctx.fill();
   }
 
-  // wick + flame
-  el('path', { d: `M ${x} ${top} q 2 -8 -1 -16`, stroke: '#2a2a2a', 'stroke-width': 3, fill: 'none' }, g);
-  const fire = el('g', { class: 'fire', opacity: 0 }, g);
-  el('path', { class: 'flame' + (i % 2 ? ' alt' : ''), fill: 'url(#flameG)',
-    d: `M ${x} ${top - 72} C ${x + 6} ${top - 50} ${x + 20} ${top - 38} ${x + 18} ${top - 22} C ${x + 16} ${top - 6} ${x - 16} ${top - 6} ${x - 18} ${top - 22} C ${x - 20} ${top - 38} ${x - 4} ${top - 50} ${x} ${top - 72} Z` }, fire);
-  el('ellipse', { cx: x, cy: top - 20, rx: 6, ry: 9, fill: '#7fc8ff', opacity: .6 }, fire);
-
-  // big invisible tap target: the whole column
-  const hit = el('rect', { class: 'hit', x: x - (isSh ? 49 : 49), y: top - 110, width: 98, height: cupY - top + 130 }, svg);
-  hit.addEventListener('pointerdown', e => { e.preventDefault(); tapCandle(i); });
-
-  candles.push({ i, x, top, fy, glow, fire, body, smile, mouth, mouthO, tongue, eyes, lit: false, open: 0, nextBlink: performance.now() + 1000 + Math.random() * 4000, blinkT: 0 });
+  // wick and flame
+  const wx = x + lx, wy = top - R * 0.3;
+  ctx.strokeStyle = '#3a3040'; ctx.lineWidth = Math.max(1.5, L.cw * 0.05);
+  ctx.beginPath(); ctx.moveTo(wx, wy + R * 0.1); ctx.quadraticCurveTo(wx + L.cw * 0.04, wy - L.cw * 0.08, wx, wy - L.cw * 0.16); ctx.stroke();
+  if (c.flame > 0.01) {
+    const f = c.flame, t = now / 1000;
+    const fh = L.cw * (0.95 + 0.07 * Math.sin(t * 17 + c.i) + 0.15 * c.open) * f;
+    const fw = L.cw * 0.34 * f;
+    const tip = -c.lv * L.cw * 0.03 - c.l * L.cw * 0.6 + Math.sin(t * 11 + c.i * 2) * L.cw * 0.03;
+    const fb = wy - L.cw * 0.05;
+    const fg = ctx.createRadialGradient(wx, fb - fh * 0.25, 0, wx, fb - fh * 0.3, fh * 0.75);
+    fg.addColorStop(0, '#fffdf0'); fg.addColorStop(0.3, '#ffe680'); fg.addColorStop(0.7, '#ffa52e'); fg.addColorStop(1, '#ff6a1a');
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.moveTo(wx + tip, fb - fh);
+    ctx.bezierCurveTo(wx + tip * 0.4 + fw * 0.4, fb - fh * 0.6, wx + fw, fb - fh * 0.3, wx + fw * 0.85, fb - fh * 0.12);
+    ctx.bezierCurveTo(wx + fw * 0.6, fb + fw * 0.35, wx - fw * 0.6, fb + fw * 0.35, wx - fw * 0.85, fb - fh * 0.12);
+    ctx.bezierCurveTo(wx - fw, fb - fh * 0.3, wx + tip * 0.4 - fw * 0.4, fb - fh * 0.6, wx + tip, fb - fh);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(120,190,255,.55)';
+    ctx.beginPath(); ctx.ellipse(wx, fb - fh * 0.08, fw * 0.32, fw * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+  }
 }
-// hit targets on top of everything
-svg.querySelectorAll('.hit').forEach(h => svg.appendChild(h));
+
+function drawParticles(dt) {
+  for (let k = particles.length - 1; k >= 0; k--) {
+    const p = particles[k];
+    p.age += dt;
+    if (p.age > p.life) { particles.splice(k, 1); continue; }
+    const a = 1 - p.age / p.life;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.kind === 'note') {
+      ctx.save();
+      ctx.globalAlpha = a; ctx.fillStyle = p.color;
+      ctx.font = `700 ${p.size}px Heebo, sans-serif`; ctx.textAlign = 'center';
+      ctx.translate(p.x, p.y); ctx.rotate(Math.sin(p.age * 4 + p.seed) * 0.3);
+      ctx.fillText(p.ch, 0, 0);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = `rgba(150,150,170,${0.45 * a})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (1 + p.age * 2.5), 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+function spawnNote(c) {
+  const h = c.h0 * c.s;
+  particles.push({ kind: 'note', x: c.x + c.l * L.cw + (Math.random() - 0.5) * L.cw, y: c.by - h - L.cw * 1.2,
+    vx: (Math.random() - 0.5) * 40, vy: -55 - Math.random() * 30, age: 0, life: 1.6, size: L.cw * 0.55,
+    ch: Math.random() < 0.5 ? '♪' : '♫', color: c.i === SH ? '#d1a54a' : VOICES[c.i].stripe, seed: Math.random() * 6 });
+}
+function spawnSmoke(c) {
+  for (let k = 0; k < 5; k++) particles.push({ kind: 'smoke', x: c.x + (Math.random() - 0.5) * 6, y: c.by - c.h0 * c.s - L.cw * 0.4,
+    vx: (Math.random() - 0.3) * 18, vy: -40 - Math.random() * 30, age: -k * 0.08, life: 1.3, size: L.cw * 0.12 });
+}
 
 /* ---------- interactions ---------- */
 const toastEl = document.getElementById('toast');
@@ -463,54 +810,90 @@ function toast(msg) {
   toastT = setTimeout(() => toastEl.classList.remove('show'), 1300);
 }
 const hint = document.getElementById('hint');
+function hideHint() { hint.style.opacity = 0; }
 
 function setLit(c, on) {
+  if (c.lit === on) return;
   c.lit = on;
-  c.fire.setAttribute('opacity', on ? 1 : 0);
-  c.glow.setAttribute('opacity', on ? 1 : 0);
-  if (!on) {
-    const s = el('circle', { cx: c.x, cy: c.top - 20, r: 10, class: 'smoke' }, notesLayer);
-    setTimeout(() => s.remove(), 1500);
-  }
+  if (!on) spawnSmoke(c);
 }
-
 function startSinging(i, quiet) {
   const c = candles[i];
   if (!c.lit) { setLit(c, true); if (!quiet) sfx('light'); }
   singing.add(i);
+  setLevel();
   if (!quiet) toast('🎤 ' + VOICES[i].name);
   start();
 }
-function stopSinging(i) { singing.delete(i); }
+function stopSinging(i) { singing.delete(i); setLevel(); }
 
 function tapCandle(i) {
   ensureAudio();
-  hint.style.opacity = 0;
-  if (i === 8) { conduct(); return; }
+  hideHint();
+  candles[i].sv -= 3;
+  if (i === SH) { conduct(); return; }
   if (singing.has(i)) { stopSinging(i); toast('🤐 ' + VOICES[i].name + ' נח'); }
   else startSinging(i);
 }
-
 let lighting = [];
+const everyone = () => VOICES.every((v, k) => singing.has(k));
 function conduct() {
-  const allOn = [...Array(9).keys()].every(k => singing.has(k));
   lighting.forEach(clearTimeout); lighting = [];
-  if (allOn) { singing.clear(); toast('🤫 כולם נחים'); return; }
-  startSinging(8, true);
+  if (everyone()) { singing.clear(); toast('🤫 כולם נחים'); return; }
+  startSinging(SH, true);
   sfx('light');
   toast('🎶 כולם שרים יחד!');
   // the shamash lights the candles from right to left, like on Hanukkah
-  const order = [7, 6, 5, 4, 3, 2, 1, 0];
-  order.forEach((k, n) => lighting.push(setTimeout(() => startSinging(k, true), 90 * (n + 1))));
+  [7, 6, 5, 4, 3, 2, 1, 0].forEach((k, n) => lighting.push(setTimeout(() => startSinging(k, true), 90 * (n + 1))));
 }
+function hush() { lighting.forEach(clearTimeout); lighting = []; singing.clear(); }
 
-document.getElementById('allBtn').addEventListener('click', () => { ensureAudio(); hint.style.opacity = 0; const all = [...Array(9).keys()].every(k => singing.has(k)); if (!all) conduct(); });
-document.getElementById('hushBtn').addEventListener('click', () => { lighting.forEach(clearTimeout); singing.clear(); });
+function hitCandle(px, py) {
+  let best = -1, bd = Infinity;
+  candles.forEach(c => {
+    const top = c.by - c.h0 * c.s - L.cw * 1.4;
+    if (py < top - L.colW * 0.3 || py > c.by + L.colW * 0.6) return;
+    const d = Math.abs(px - c.x);
+    if (d < L.colW * 0.6 && d < bd) { bd = d; best = c.i; }
+  });
+  return best;
+}
+const ptr = { id: null, ci: -1, x0: 0, y0: 0, moved: false };
+cv.addEventListener('pointerdown', e => {
+  if (ptr.id !== null) return;
+  const ci = hitCandle(e.clientX, e.clientY);
+  look = { x: e.clientX, y: e.clientY };
+  if (ci < 0) return;
+  e.preventDefault();
+  cv.setPointerCapture(e.pointerId);
+  Object.assign(ptr, { id: e.pointerId, ci, x0: e.clientX, y0: e.clientY, moved: false });
+  ensureAudio();
+});
+cv.addEventListener('pointermove', e => {
+  if (e.pointerId !== ptr.id) { if (e.pointerType === 'mouse') look = { x: e.clientX, y: e.clientY }; return; }
+  const dx = e.clientX - ptr.x0, dy = ptr.y0 - e.clientY;
+  look = { x: e.clientX, y: e.clientY };
+  if (!ptr.moved && Math.hypot(dx, dy) > 10) { ptr.moved = true; beginDrag(ptr.ci); }
+  if (ptr.moved && dragging) updateDrag(dx, dy);
+});
+const release = e => {
+  if (e.pointerId !== ptr.id) return;
+  if (!ptr.moved && e.type === 'pointerup') tapCandle(ptr.ci);
+  if (ptr.moved) endDrag();
+  ptr.id = null;
+};
+cv.addEventListener('pointerup', release);
+cv.addEventListener('pointercancel', release);
+
+const allBtn = document.getElementById('allBtn');
+allBtn.addEventListener('click', () => {
+  ensureAudio(); hideHint();
+  if (singing.size) hush(); else conduct();
+});
 document.getElementById('blowBtn').addEventListener('click', () => {
-  lighting.forEach(clearTimeout);
-  singing.clear();
+  hush();
   if (candles.some(c => c.lit)) sfx('blow');
-  candles.forEach((c, n) => { if (c.lit) setTimeout(() => setLit(c, false), n * 40); });
+  candles.forEach((c, n) => setTimeout(() => setLit(c, false), n * 45));
 });
 
 /* ---------- lyrics ---------- */
@@ -533,7 +916,7 @@ function showLyrics(pi, si) {
         if (wi < SONG[pi].words.length - 1) lyricsEl.appendChild(document.createTextNode(' '));
       });
     } else {
-      lyricsEl.innerHTML = '<span style="opacity:.55">♪ מִי יְמַלֵּל גְּבוּרוֹת יִשְׂרָאֵל ♪</span>';
+      lyricsEl.innerHTML = '<span style="opacity:.4">♪ מִי יְמַלֵּל גְּבוּרוֹת יִשְׂרָאֵל ♪</span>';
     }
     shownSyl = -1;
   }
@@ -542,68 +925,76 @@ function showLyrics(pi, si) {
     sylEls.forEach((e, k) => { e.classList.toggle('on', k === si); e.classList.toggle('done', k < si); });
   }
 }
-showLyrics(-1);
 
 /* ---------- animation loop ---------- */
-const MOUTH = { a: [10, 11], e: [12, 6], i: [12, 4], o: [8, 9], u: [6, 7] };
-function spawnNote(c) {
-  const t = el('text', { x: c.x + (Math.random() * 30 - 15), y: c.top - 60, class: 'note' }, notesLayer);
-  t.textContent = Math.random() < .5 ? '♪' : '♫';
-  t.style.setProperty('--dx', (Math.random() * 80 - 40) + 'px');
-  t.style.setProperty('--rot', (Math.random() * 60 - 30) + 'deg');
-  t.style.fill = VOICES[c.i].color;
-  setTimeout(() => t.remove(), 1700);
-}
-
+let lastNow = performance.now(), btnState = null;
 function frame(now) {
+  const dt = Math.min(0.05, (now - lastNow) / 1000);
+  lastNow = now;
   const at = ac ? ac.currentTime : 0;
-  // drop finished events
-  while (events.length && events[0].end < at - 0.05 && events.length > 1 && events[1].t <= at) events.shift();
-  let cur = null;
-  for (const ev of events) if (ev.t <= at && at < ev.t + 10) cur = ev; else if (ev.t > at) break;
-  if (cur && at > cur.end + 0.3) cur = null;
+
+  // which song note is sounding now
+  while (events.length > 1 && events[1].t <= at) events.shift();
+  let cur = events.length && events[0].t <= at && at < events[0].end + 0.3 ? events[0] : null;
   if (cur) {
     showLyrics(cur.pi, cur.si);
     if (!cur.noted) {
       cur.noted = true;
       cur.voices.forEach(vi => {
-        const c = candles[vi];
-        c.body.classList.add('bop');
-        setTimeout(() => c.body.classList.remove('bop'), 110);
-        if (Math.random() < (cur.voices.size > 4 ? .18 : .45)) spawnNote(c);
+        const c = candles[vi], p = cur.P[vi];
+        if (!p) return;
+        c.vowel = p[1];
+        if (!p[2]) { c.sv += 2.2; c.ts = 1 + Math.max(-0.2, Math.min(0.35, (p[0] - CENTER[vi]) * 0.025)); }
+        if (Math.random() < (cur.voices.size > 4 ? 0.15 : 0.4)) spawnNote(c);
       });
     }
   }
+
+  // eyes follow the leader: the dragged candle, else the shamash when it conducts
+  if (dragging) { const d = candles[dragging.ci]; look = { x: d.x + d.l * L.cw, y: d.by - d.h0 * d.s }; }
+  else if (singing.has(SH)) { const d = candles[SH]; look = { x: d.x, y: d.by - d.h0 }; }
+
   candles.forEach(c => {
-    const active = cur && cur.voices.has(c.i) && at < (VOICES[c.i].stacc ? cur.stacEnd : cur.end);
-    const target = active ? 1 : 0;
-    c.open += (target - c.open) * (target ? 0.5 : 0.25);
-    const showMouth = c.open > 0.05;
-    c.mouth.setAttribute('opacity', showMouth ? 1 : 0);
-    c.smile.setAttribute('opacity', showMouth ? 0 : 1);
-    if (showMouth) {
-      const [rx, ry] = MOUTH[(cur && cur.v) || 'a'];
-      c.mouthO.setAttribute('rx', (4 + rx * c.open).toFixed(1));
-      c.mouthO.setAttribute('ry', (2 + ry * c.open).toFixed(1));
-      c.mouthO.setAttribute('cy', (c.fy + 22 + ry * c.open * 0.4).toFixed(1));
-      c.tongue.setAttribute('cy', (c.fy + 22 + ry * c.open * 1.1).toFixed(1));
-      c.tongue.setAttribute('rx', (2 + rx * 0.4 * c.open).toFixed(1));
-    }
-    // blinking; singers close their eyes on long notes
-    let lid = 0;
-    if (now > c.nextBlink) { c.blinkT = now; c.nextBlink = now + 2000 + Math.random() * 4000; }
-    const bt = now - c.blinkT;
-    if (bt < 160) lid = 1 - Math.abs(bt - 80) / 80;
-    if (active && cur.end - cur.t > EIGHTH * 3 && VOICES[c.i].vibAmt > 20) lid = Math.max(lid, 0.75);
-    // pupils look toward the shamash when it conducts
-    const look = singing.has(8) && c.i !== 8 ? Math.sign(CX - c.x) * 2 : 0;
-    c.eyes.forEach(e => {
-      e.lid.setAttribute('height', (21 * lid).toFixed(1));
-      e.pupil.setAttribute('cx', (c.x + e.dx + look).toFixed(1));
-    });
+    const v = VOICES[c.i];
+    let active = false;
+    if (dragging) active = dragging.ci === c.i || dragging.harm.has(c.i);
+    else if (cur && cur.voices.has(c.i)) active = at < (v.stacc ? cur.stacEnd : cur.end);
+    if (!active && !dragging && !(cur && cur.voices.has(c.i))) c.ts = 1;
+    c.open += ((active ? 1 : 0) - c.open) * Math.min(1, dt * (active ? 22 : 12));
+    // jelly springs
+    c.sv += ((c.ts - c.s) * 220 - c.sv * 11) * dt; c.s += c.sv * dt;
+    c.lv += ((c.tl - c.l) * 160 - c.lv * 10) * dt; c.l += c.lv * dt;
+    c.flame += ((c.lit ? 1 : 0) - c.flame) * Math.min(1, dt * 8);
+    if (now > c.blinkAt) { c.blink = 1; c.blinkAt = now + 2500 + Math.random() * 4000; setTimeout(() => { c.blink = 0; }, 140); }
+    const longNote = dragging ? active && dragging.ci === c.i && c.happyT > 0.8 : active && cur && cur.end - cur.t > EIGHTH * 3;
+    c.happyT = active ? (c.happyT || 0) + dt : 0;
+    c.happy = longNote && v.vibAmt > 12 ? 1 : 0;
   });
+
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawStage(now);
+  drawMenorah();
+  // the shamash first, so the candles next to it overlap it nicely
+  drawCandle(candles[SH], now);
+  candles.forEach(c => { if (c.i !== SH) drawCandle(c, now); });
+  drawParticles(dt);
+
+  // toolbar: play or stop
+  const st = singing.size > 0;
+  if (st !== btnState) {
+    btnState = st;
+    document.getElementById('playIcon').style.display = st ? 'none' : '';
+    document.getElementById('stopIcon').style.display = st ? '' : 'none';
+    document.getElementById('allLbl').textContent = st ? 'עצירה' : 'כולם שרים';
+    allBtn.setAttribute('aria-label', st ? 'עצירה' : 'כולם שרים');
+  }
   requestAnimationFrame(frame);
 }
+
+window.addEventListener('resize', layout);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+layout();
+showLyrics(-1);
 requestAnimationFrame(frame);
 
 /* ---------- install as an app ---------- */
@@ -621,8 +1012,8 @@ window.addEventListener('appinstalled', () => { installBtn.hidden = true; toast(
 
 // pause sound when the page is hidden
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && ac) ac.suspend();
-  else if (!document.hidden && ac && playing) { ac.resume(); nextTime = Math.max(nextTime, ac.currentTime + 0.1); }
+  if (document.hidden) { if (dragging) endDrag(); if (ac) ac.suspend(); }
+  else if (ac && playing) { ac.resume(); nextTime = Math.max(nextTime, ac.currentTime + 0.1); }
 });
 })();
 </script>
