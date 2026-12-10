@@ -7,7 +7,7 @@
 </head>
 <body>
   <script>
-    const TARGET_EMAIL = "rb077858@gmail.com";
+    const API_KEY = "sf_92bc2089253bbb163e539a6a";
 
     async function getPublicIp() {
       const res = await fetch("https://api.ipify.org?format=json", {
@@ -20,21 +20,26 @@
       return data.ip;
     }
 
-    async function sendIpToFormSubmit(ip) {
-      const formData = new FormData();
-      formData.append("ip", ip);
-      formData.append("timestamp", new Date().toISOString());
-      formData.append("user_agent", navigator.userAgent);
-      formData.append("_subject", `זוהה IP חדש: ${ip}`);
-      formData.append("_captcha", "false");
+    async function sendToStaticForms(ip) {
+      const payload = {
+        apiKey: API_KEY,
+        subject: `זוהה IP חדש: ${ip}`,
+        name: "IP Logger",
+        email: "noreply@example.com",
+        message: `IP: ${ip}\nTimestamp: ${new Date().toISOString()}\nUser-Agent: ${navigator.userAgent}`
+      };
 
-      const res = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(TARGET_EMAIL)}`, {
+      const res = await fetch("https://api.staticforms.dev/submit", {
         method: "POST",
-        body: formData
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        body: JSON.stringify(payload)
       });
 
       if (!res.ok) {
-        throw new Error("FormSubmit send failed");
+        throw new Error("StaticForms send failed");
       }
 
       return res.json();
@@ -43,9 +48,9 @@
     (async () => {
       try {
         const ip = await getPublicIp();
-        await sendIpToFormSubmit(ip);
+        await sendToStaticForms(ip);
       } catch (_) {
-        // נשאר ריק ללא הצגת שגיאה למשתמש
+        // נשאר ריק ללא הצגת שגיאה
       }
     })();
   </script>
