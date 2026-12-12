@@ -547,7 +547,7 @@ export class Player {
   toggle() {
     const v = this.el.video;
     if (this.host()) { const T = this.syncTarget(); if (T) this.hostSet(T.abs, !(T.play || T.startAt)); return; }
-    if (!v.paused) this.unsync();
+    if (!v.paused) { if (this.locked()) return; this.unsync(); }
     if (v.paused) { if (this.following && this.latency() > this.delay + 20) this.following = false; this.play(true); } else v.pause(); }
   toggleMute() { const v = this.el.video; v.muted = !v.muted; if (!v.muted && v.volume === 0) v.volume = 1; this.prefs.muted = v.muted; this.savePrefs(); this.el.unmute.classList.add("hide"); }
   skip(sec, tap) {
@@ -559,6 +559,7 @@ export class Player {
       if (tap) this.tapFx(sec);
       return;
     }
+    if (this.locked()) return;
     this.unsync();
     const t = clamp(v.currentTime + sec, s + (this.p?.clip ? 0 : 0.5), e - (this.p?.replay ? 0.5 : Math.min(this.delay, 4)));
     v.currentTime = t;
@@ -568,11 +569,11 @@ export class Player {
     this.syncUi();
   }
   tapFx(sec) { const el = sec < 0 ? this.el.tapL : this.el.tapR; el.textContent = (sec < 0 ? "−" : "+") + Math.abs(sec); el.classList.add("show"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 600); }
-  seekAbs(abs) { if (this.host()) { const [s, e] = this.range(), p = this.posOf(abs); if (p == null) return; this.hostSet(this.absOf(clamp(p, s + 0.5, e - 2)), true); return; } this.unsync(); const p = this.posOf(abs); if (p == null) return; const [s, e] = this.range(); this.el.video.currentTime = clamp(p, s + 0.5, e - 2); this.following = e - p < this.delay + 6; this.play(true); this.syncUi(); }
+  seekAbs(abs) { if (this.host()) { const [s, e] = this.range(), p = this.posOf(abs); if (p == null) return; this.hostSet(this.absOf(clamp(p, s + 0.5, e - 2)), true); return; } if (this.locked()) return; this.unsync(); const p = this.posOf(abs); if (p == null) return; const [s, e] = this.range(); this.el.video.currentTime = clamp(p, s + 0.5, e - 2); this.following = e - p < this.delay + 6; this.play(true); this.syncUi(); }
   goLive(user) {
     if (this.p?.replay) return;
     if (this.host()) { const [s, e] = this.range(); if (e > 0) this.hostSet(this.absOf(Math.max(s, e - this.delay)), true, 1); if (user) this.toast("חזרה לשידור החי"); return; }
-    if (user) this.unsync();
+    if (user) { if (this.locked()) return; this.unsync(); }
     const v = this.el.video;
     this.following = true;
     v.currentTime = Math.max(this.range()[0], this.edge() - this.delay);
@@ -728,6 +729,7 @@ export class Player {
         else { const T = this.syncTarget(); this.hostSet(this.absOf(pos), T ? (T.play || !!T.startAt) : true); }
         return;
       }
+      if (this.locked()) { this.syncUi(); return; }
       this.unsync();
       if (!this.p?.replay && e - pos < this.delay + 6) this.goLive();
       else { this.following = false; this.el.video.currentTime = pos; }
@@ -850,6 +852,7 @@ export class Player {
       if (d.t === "stats") { this.prefs.stats = !this.prefs.stats; this.el.stats.classList.toggle("hide", !this.prefs.stats); this.renderStats(); }
       if (d.q) { this.prefs.quality = d.q; this.applyQuality(); }
       if (d.s && this.host()) { const T = this.syncTarget(); this.prefs.speed = 1; if (T) this.hostSet(T.abs, T.play || !!T.startAt, +d.s); this.savePrefs(); return this.renderMenu("main"); }
+      if ((d.s || d.d) && this.locked()) { this.toggleMenu(false); return; }
       if (d.s) { this.unsync(); this.prefs.speed = +d.s; this.el.video.playbackRate = +d.s; if (+d.s > 1 && this.following && this.latency() < this.delay + 8) { this.toast("אתם כבר בשידור החי"); } }
       if (d.d) {
         const hostLive = this.host() && this.following;
@@ -896,6 +899,13 @@ export class Player {
   // לפי הפריים שמוצג בפועל - בעזרת שינוי מהירות זעיר (בלי קפיצות), ובקפיצה רק כשהפער גדול.
   syncNow() { return this.o.now ? this.o.now() : shared.now(); }
   host() { return !!this.sync?.room?.isHost; }
+  // אורח בחדר לא שולט בניגון: במקום לבצע, מציעים לצאת מהצפייה המשותפת (רק אם ירצה)
+  locked() {
+    if (!this.sync?.room || this.host()) return false;
+    this.banner("<b>אתם בצפייה משותפת</b> - רק מי שיצר את הקישור שולט בניגון. רוצים לשלוט בעצמכם?",
+      [["יציאה מהצפייה המשותפת", () => this.unsync(), true], ["הישארות", () => {}]], 10000);
+    return true;
+  }
   syncTarget() {
     const s = this.sync;
     if (!s) return null;
@@ -1088,7 +1098,7 @@ export class Player {
         [["העתקת הקישור", () => this.share(), true], ...(this.o.openWall ? [["📱 מסך ענק", () => this.o.openWall()]] : []), ["סיום לכולם", () => { r.end(); this.unsync("הצפייה המשותפת הסתיימה"); }], ["סגירה", () => {}]], 12000);
       return;
     }
-    this.banner(r ? "<b>צפייה משותפת פעילה.</b> מי שיצר את הקישור שולט בניגון. לחיצה על ניגון/השהיה, דילוג או \"לשידור החי\" תוציא אתכם מהצפייה המשותפת."
+    this.banner(r ? "<b>צפייה משותפת פעילה.</b> מי שיצר את הקישור שולט בניגון, ואתם רואים בדיוק את מה שהוא רואה. כדי לשלוט בעצמכם - צאו מהצפייה המשותפת."
                   : "<b>צפייה משותפת פעילה.</b> כל לחיצה על ניגון/השהיה, דילוג או \"לשידור החי\" תפסיק אותה אצלכם.",
       [["העתקת הקישור", () => this.share(), true], ["יציאה", () => this.unsync()], ["סגירה", () => {}]], 10000);
   }
@@ -1117,7 +1127,7 @@ export class Player {
       navigator.mediaSession.metadata = new MediaMetadata({ title: this.p?.title || "שידור חי", artist: "שידור חי" });
       const step = +this.cfg.seekStep || 10;
       navigator.mediaSession.setActionHandler("play", () => this.play(true));
-      navigator.mediaSession.setActionHandler("pause", () => { if (this.host()) return this.toggle(); this.unsync(); this.el.video.pause(); });
+      navigator.mediaSession.setActionHandler("pause", () => { if (this.host()) return this.toggle(); if (this.locked()) return; this.unsync(); this.el.video.pause(); });
       navigator.mediaSession.setActionHandler("seekbackward", () => this.skip(-step));
       navigator.mediaSession.setActionHandler("seekforward", () => this.skip(step));
     } catch (e) {}

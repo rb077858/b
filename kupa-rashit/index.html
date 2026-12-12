@@ -452,7 +452,7 @@
       document.body.classList.add("watching");
       renderPlayerHead();
 
-      const { Player } = await import("./player.js?v=20261129a");
+      const { Player } = await import("./player.js?v=20261212a");
       if (!playing || playing.key !== key) return;
       player = new Player(wallScreen ? wallScreen.playerRoot() : $("player"), {
         cfg: wallScreen ? { ...p, autoplay: true, startMuted: false, viewerDelay: false } : p,
