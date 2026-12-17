@@ -839,7 +839,7 @@ service cloud.firestore {
           || (knSignedIn() && resource.data.did == request.auth.uid && knIsFamilyDevice(fid));
         allow create: if knIsParent(fid)
           && request.resource.data.keys().hasOnly(['did', 'type', 'pkg', 'status', 'createdAt', 'createdBy'])
-          && request.resource.data.type in ['lock', 'reboot', 'sync', 'release', 'ring', 'locate', 'uninstall']
+          && request.resource.data.type in ['lock', 'reboot', 'sync', 'release', 'ring', 'locate', 'uninstall', 'update', 'update_cancel']
           && (request.resource.data.type != 'uninstall' || request.resource.data.pkg is string)
           && request.resource.data.status == 'pending'
           && request.resource.data.createdBy == request.auth.uid
